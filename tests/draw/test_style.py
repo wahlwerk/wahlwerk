@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from wahlwerk.draw.style import LABEL_FAINT, LABEL_PLAIN, LABEL_STRONG, Tone
+from wahlwerk.draw.style import (
+    LABEL_FAINT,
+    LABEL_PLAIN,
+    LABEL_STRONG,
+    Tone,
+    get_ink_on,
+    get_tone,
+)
+from wahlwerk.systems.de import PARTY_COLORS
 
 LIGHT = ("#ffffff", "#f6f5f1")  # a card, and the paper of the website
 DARK = ("#1d1f24", "#15161a")
@@ -28,3 +36,11 @@ def compute_contrast(one: str, two: str) -> float:
 def test_a_label_has_a_contrast_of_at_least_4_5(ink: Tone) -> None:
     assert min(compute_contrast(ink.light, behind) for behind in LIGHT) >= 4.5
     assert min(compute_contrast(ink.dark, behind) for behind in DARK) >= 4.5
+
+
+@pytest.mark.parametrize("party", PARTY_COLORS)
+def test_a_number_can_be_read_on_the_colour_of_every_party(party: str) -> None:
+    tone = get_tone(PARTY_COLORS[party])
+    ink = get_ink_on(tone)
+    assert compute_contrast(ink.light, tone.light) >= 4.5
+    assert compute_contrast(ink.dark, tone.dark) >= 4.5

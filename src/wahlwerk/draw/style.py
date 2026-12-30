@@ -47,6 +47,8 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from wahlwerk.errors import InputError
+
 __all__ = [
     "CONSTRUCTION",
     "CONTENT",
@@ -73,6 +75,7 @@ __all__ = [
     "Color",
     "Tone",
     "get_css",
+    "get_ink_on",
     "get_slug",
     "get_tone",
 ]
@@ -168,6 +171,29 @@ LABEL_WEIGHT = 600
 def get_tone(color: Color) -> Tone:
     """The colour for both themes; one plain colour is used in both."""
     return Tone(color, color) if isinstance(color, str) else Tone(*color)
+
+
+def get_ink_on(tone: Tone) -> Tone:
+    """Black or white, whichever can be read better on a colour. One of them always can.
+
+    Raises
+    ------
+    InputError
+        If the colour is not written as ``#rrggbb``.
+    """
+
+    def choose(color: str) -> str:
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise InputError(f"a number on a colour needs it as #rrggbb, got {color!r}")
+        parts = [int(color[at : at + 2], 16) / 255 for at in (1, 3, 5)]
+        red, green, blue = (
+            part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts
+        )
+        luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        # the contrast of WCAG with black against that with white
+        return "#000000" if (luminance + 0.05) ** 2 > 0.05 * 1.05 else "#ffffff"
+
+    return Tone(choose(tone.light), choose(tone.dark))
 
 
 def get_slug(label: str | None) -> str:

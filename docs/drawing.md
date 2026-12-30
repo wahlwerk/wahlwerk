@@ -30,8 +30,15 @@ draw_chamber(chamber, plan="opposing_benches", side_left=["cdu", "spd"])
 | `opposing_benches` | in two blocks across an aisle | up the left block and down the right one |
 | `classroom` | in straight rows that face the chair | from its left to its right, by columns |
 
-On opposing benches `side_left` names the parties on the left of the chair, and then the two
-sides can differ in length. Without it each has one half of the seats.
+`side_left` names parties that sit together on the left of the chair, such as those of a
+majority; the others follow. With `majority` a line is drawn after the seat that completes it, so
+both together show how far a majority reaches. On opposing benches the parties of `side_left` have
+the left bench for themselves, and then the two sides can differ in length. Without it each has one
+half of the seats.
+
+`has_seats=False` leaves the single seats out. Each party is then one plain shape along the rows, as
+long as its share of the seats, with their number on it where there is room. A plan says where its
+rows run with `bands` and `band_depth`; a plan of your own without them can only be drawn with seats.
 
 A plan is a function from a number of seats to their places (`SeatLayout` in
 `wahlwerk.draw.seating`). A plan that is not in the table, such as benches with a third block

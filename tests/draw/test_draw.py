@@ -18,6 +18,7 @@ from wahlwerk.draw import (
     draw_chamber,
     draw_chamber_card,
 )
+from wahlwerk.draw.bands import compute_stretches
 from wahlwerk.errors import InputError
 from wahlwerk.model import Chamber, Mandate
 from wahlwerk.systems.de import PARTY_COLORS
@@ -74,10 +75,46 @@ def test_a_government_sits_opposite_the_others() -> None:
     circles = re.findall(r'id="seat-(\w+)-\d+" cx="([\d.]+)"', svg)
     assert len(circles) == 53
     assert {party for party, x in circles if float(x) < 120} == {"b"}
-    with pytest.raises(InputError, match="only opposing benches"):
-        draw_chamber(SEATS, side_left=["b"])
     with pytest.raises(InputError, match="no seats for x"):
         draw_chamber(SEATS, plan="opposing_benches", side_left=["x"])
+
+
+@pytest.mark.parametrize("plan", SEATING_PLANS)
+def test_a_majority_sits_together_on_the_left(plan: str) -> None:
+    svg = draw_chamber(SEATS, colors=COLORS, plan=plan, side_left=["b"], majority=27)
+    parties = re.findall(r'<g id="party-(\w+)"', svg)
+    assert parties == ["b", "a", "c", "unrecorded"]
+    assert svg.count("<circle") == 53 and svg.count("<polyline") == 1
+
+
+@pytest.mark.parametrize("plan", SEATING_PLANS)
+@pytest.mark.parametrize("counts", [[1], [30, 20, 1, 2], [40, 1], [326, 324]])
+def test_a_shape_gives_each_party_its_share_of_the_length(plan: str, counts: list[int]) -> None:
+    layout = compute_seat_layout(sum(counts), plan)
+    found = compute_stretches(layout.bands, layout.band_depth, counts)
+    lengths = [sum(stretch.length for stretch in stretches) for stretches in found]
+    assert lengths == pytest.approx([sum(lengths) * its / sum(counts) for its in counts])
+    outlines = [stretch.outline for stretches in found for stretch in stretches]
+    # it lies where the seats would be
+    for x, y, _ in (point for outline in outlines for point in outline):
+        assert abs(x) <= 1 + layout.seat_radius + 1e-9
+        assert y <= max(at for _, at in layout.centres) + 2 * layout.seat_radius
+
+
+@pytest.mark.parametrize("plan", SEATING_PLANS)
+def test_a_shape_has_the_numbers_and_no_seats(plan: str) -> None:
+    svg = draw_chamber(SEATS, colors=COLORS, plan=plan, has_seats=False, majority=27)
+    assert "<circle" not in svg and svg.count("<polyline") == 1
+    assert ">30</text>" in svg and ">20</text>" in svg
+    assert ">1</text>" not in svg  # no room for it
+
+
+def test_a_shape_needs_a_plan_with_bands() -> None:
+    def compute_bare(seats: int) -> SeatLayout:
+        return replace(compute_seat_layout(seats), bands=())
+
+    with pytest.raises(InputError, match="no bands"):
+        draw_chamber(SEATS, plan=compute_bare, has_seats=False)
 
 
 def test_a_plan_of_ones_own_can_be_handed_in() -> None:

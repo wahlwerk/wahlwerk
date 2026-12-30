@@ -144,6 +144,7 @@ print("drawing:", len(str(drawing)), "characters of SVG")
 half = calc.compute_majority_needed(COUNCIL.size)
 together = calc.compute_minimal_majorities(SEATS, half)[0]
 benches = draw_chamber(COUNCIL, plan="opposing_benches", side_left=together, has_chair=True)
+shape = draw_chamber(COUNCIL, side_left=together, has_seats=False)  # one shape per party
 print("a majority:", " and ".join(together), "of", ", ".join(SEATS))
 
 # %% The shares of the votes, and how far the seats stray from them

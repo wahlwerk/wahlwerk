@@ -9,11 +9,14 @@ A drawing shows a result and works out none: the seats come from a chamber.
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from html import escape
 
+from wahlwerk.draw.bands import compute_stretches, get_place
 from wahlwerk.draw.seating import (
     SEATING_PLANS,
+    Guide,
+    Mark,
     Point,
     SeatingPlan,
     SeatLayout,
@@ -28,6 +31,7 @@ from wahlwerk.draw.style import (
     Color,
     Tone,
     get_css,
+    get_ink_on,
     get_slug,
     get_tone,
 )
@@ -76,6 +80,61 @@ def compute_seat_layout(seats: int, plan: str | SeatingPlan = "semicircle") -> S
     return SEATING_PLANS[plan](seats)
 
 
+def _draw_shape(
+    drawing: Drawing,
+    groups: Sequence[Group],
+    layout: SeatLayout,
+    scale: float,
+    at: Callable[[Point], Point],
+) -> None:
+    """One stretch of the rows per party, with its number of seats on it."""
+    if not layout.bands:
+        raise InputError("this seating plan has no bands, so it can only be drawn with seats")
+    counts = [count for _, count, _ in groups]
+    for (label, count, tone), stretches in zip(
+        groups, compute_stretches(layout.bands, layout.band_depth, counts), strict=True
+    ):
+        key = get_slug(label)
+        drawing.parties[key] = tone
+        group = drawing.add("subject", "g", {"id": f"party-{key}", "class": f"party-{key}"})
+        drawing.add(group, "title", text=f"{label or UNKNOWN}: {count}")
+        for stretch in stretches:
+            path = _get_path(stretch.outline, scale, at)
+            drawing.add(group, "path", {"class": "edged", "d": f"{path}Z"})
+        # the number stands where the party has most room, or nowhere
+        widest = max(stretches, key=lambda its: its.length)
+        room = len(str(count)) * LETTER_WIDTH_PX + 2 * _PAD
+        if min(widest.length, layout.band_depth) * scale < room:
+            continue
+        drawing.parties[f"on-{key}"] = get_ink_on(tone)
+        x, y = at(widest.middle)
+        number = drawing.label(x, y + 0.35 * FONT_SIZE_PX, str(count), is_name=True)
+        number.set("class", f"label name count party-on-{key}")
+
+
+def _get_path(guide: Guide, scale: float, at: Callable[[Point], Point]) -> str:
+    """A line as the path of an SVG. A negative radius turns against the clock."""
+    parts: list[str] = []
+    for x, y, radius in guide:
+        place = " ".join(format_number(value) for value in at((x, y)))
+        bend = format_number(abs(radius) * scale)
+        turn = f"A{bend} {bend} 0 0 {int(radius > 0)} "
+        parts.append(f"{'M' if not parts else turn if radius else 'L'}{place}")
+    return " ".join(parts)
+
+
+def _get_mark(layout: SeatLayout, majority: int, total: int, has_seats: bool) -> Mark:
+    """The line of a majority: between two seats, or across the shape at its share."""
+    mark = layout.cut(majority)
+    place = None if has_seats else get_place(layout.bands, majority / total)
+    if place is None:  # with seats, or in the aisle between two bands
+        return mark
+    (x, y), (to_x, to_y) = place
+    half = layout.band_depth / 2 + layout.seat_radius
+    ends = tuple((x - side * half * to_y, y + side * half * to_x) for side in (-1, 1))
+    return Mark(ends, mark.label)
+
+
 def _draw_seats(
     groups: Sequence[Group],
     layout: SeatLayout,
@@ -83,6 +142,7 @@ def _draw_seats(
     width: int,
     majority: int | None,
     has_chair: bool,
+    has_seats: bool,
     scope: str,
 ) -> Drawing:
     """The seats of ``groups`` on their places, in their order from left to right."""
@@ -116,14 +176,9 @@ def _draw_seats(
     )
 
     # Construction: one dashed guide per row, and the half axis of a semicircle.
-    for guide in layout.guides:
-        parts: list[str] = []
-        for x, y, radius in guide:
-            place = " ".join(format_number(value) for value in at((x, y)))
-            bend = format_number(radius * scale)
-            kind = "M" if not parts else f"A{bend} {bend} 0 0 1 " if radius else "L"
-            parts.append(f"{kind}{place}")
-        drawing.add("construction", "path", {"class": "construction", "d": " ".join(parts)})
+    for guide in layout.guides if has_seats else ():
+        path = _get_path(guide, scale, at)
+        drawing.add("construction", "path", {"class": "construction", "d": path})
 
     # Structure: the floor, and the chair in front of it.
     if not layout.is_round:
@@ -142,10 +197,12 @@ def _draw_seats(
                 },
             )
 
-    # Subject: the seats, one group per party.
+    # Subject: the seats, one group per party, or one shape per party.
+    if not has_seats and groups:
+        _draw_shape(drawing, groups, layout, scale, at)
     edged = 2 * seat_r * scale >= EDGE_MIN_DIAMETER_PX
     seat = 0
-    for label, count, tone in groups:
+    for label, count, tone in groups if has_seats else ():
         key = get_slug(label)
         drawing.parties[key] = tone
         group = drawing.add("subject", "g", {"id": f"party-{key}", "class": f"party-{key}"})
@@ -165,7 +222,7 @@ def _draw_seats(
 
     # Dimension: the majority, between the seat that completes it and the next.
     if majority is not None:
-        mark = layout.cut(majority)
+        mark = _get_mark(layout, majority, total, has_seats)
         points = " ".join(",".join(map(format_number, at(point))) for point in mark.points)
         drawing.add("dimension", "polyline", {"class": "dimension", "points": points})
         x, y = at(mark.label)
@@ -212,14 +269,14 @@ def _arrange(
     total = sum(count for _, count, _ in groups)
     if not side_left:
         return groups, compute_seat_layout(total, plan)
-    if plan != "opposing_benches":
-        raise InputError("only opposing benches have a left side to choose the parties of")
     unknown = sorted(str(party) for party in {*side_left} - {party for party, _, _ in groups})
     if unknown:
         raise InputError(f"no seats for {', '.join(unknown)} on the left side")
     left = [group for group in groups if group[0] in side_left]
     right = [group for group in groups if group[0] not in side_left]
-    return left + right, compute_opposing_benches(total, sum(count for _, count, _ in left))
+    if plan == "opposing_benches":
+        return left + right, compute_opposing_benches(total, sum(count for _, count, _ in left))
+    return left + right, compute_seat_layout(total, plan)
 
 
 def draw_chamber(
@@ -231,6 +288,7 @@ def draw_chamber(
     plan: str | SeatingPlan = "semicircle",
     side_left: Collection[str | None] = (),
     has_chair: bool = False,
+    has_seats: bool = True,
 ) -> Svg:
     """Draw every seat of a chamber.
 
@@ -249,10 +307,14 @@ def draw_chamber(
         How the seats stand: ``semicircle``, ``horseshoe``, ``circle``, ``opposing_benches``,
         ``classroom``, or a function of your own (:mod:`wahlwerk.draw.seating`).
     side_left : Collection of str, optional
-        With opposing benches the parties on the left of the chair, such as those of a
-        government. Without it each side has one half of the seats.
+        The parties that sit together on the left of the chair, such as those of a majority;
+        the others follow. On opposing benches they get the left bench for themselves.
+        Without it each bench has one half of the seats.
     has_chair : bool
         Whether the seats of the chair are drawn as well. A circle has no place for them.
+    has_seats : bool
+        Whether every seat is drawn. Without them each party is one plain shape, as long as
+        its share of the seats, with their number on it where there is room.
 
     Returns
     -------
@@ -266,9 +328,17 @@ def draw_chamber(
         chamber, or the plan is not known.
     """
     groups, layout = _arrange(_get_groups(chamber, colors), plan, side_left)
-    scope = compute_scope_id("chamber", groups, width, majority, layout.centres, has_chair)
+    scope = compute_scope_id(
+        "chamber", groups, width, majority, layout.centres, has_chair, has_seats
+    )
     return _draw_seats(
-        groups, layout, width=width, majority=majority, has_chair=has_chair, scope=scope
+        groups,
+        layout,
+        width=width,
+        majority=majority,
+        has_chair=has_chair,
+        has_seats=has_seats,
+        scope=scope,
     ).svg()
 
 
@@ -282,19 +352,23 @@ def draw_chamber_card(
     plan: str | SeatingPlan = "semicircle",
     side_left: Collection[str | None] = (),
     has_chair: bool = False,
+    has_seats: bool = True,
 ) -> Html:
     """Draw a chamber on a card with a title and the seats per party, for a notebook.
 
     The parameters are those of :func:`draw_chamber`, and ``title`` stands on top.
     """
     groups, layout = _arrange(_get_groups(chamber, colors), plan, side_left)
-    scope = compute_scope_id("card", groups, title, width, majority, layout.centres, has_chair)
+    scope = compute_scope_id(
+        "card", groups, title, width, majority, layout.centres, has_chair, has_seats
+    )
     drawing = _draw_seats(
         groups,
         layout,
         width=width,
         majority=majority,
         has_chair=has_chair,
+        has_seats=has_seats,
         scope=f"{scope}-plot",
     )
     rows = "".join(

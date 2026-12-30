@@ -84,6 +84,11 @@ class SeatLayout:
         ``cut(n)`` is the line between seat ``n`` and the next one, counted from 1.
     is_round : bool
         Whether the seats close a ring, so that there is no side for the chair.
+    bands : tuple of Guide
+        The middle line of all rows together, in the order of the seats, for a drawing without
+        single seats. Each side of an aisle has one of its own.
+    band_depth : float
+        How deep all rows are together.
     """
 
     centres: tuple[Point, ...]
@@ -93,6 +98,8 @@ class SeatLayout:
     hub_radius: float
     cut: Callable[[int], Mark]
     is_round: bool = False
+    bands: tuple[Guide, ...] = ()
+    band_depth: float = 0.0
 
 
 SeatingPlan = Callable[[int], SeatLayout]
@@ -118,6 +125,11 @@ def _compute_capacities(rings: int, turn: float) -> list[int]:
     spacing = (1 - _INNER) / rings
     is_open = turn < 2 * math.pi  # an open ring has a seat at both ends
     return [int(turn * radius / spacing) + is_open for radius in _compute_radii(rings)]
+
+
+def _compute_band(radii: Sequence[float], radius: float) -> tuple[float, float]:
+    """The middle of all rings, and how deep they are together."""
+    return (radii[0] + radii[-1]) / 2, radii[-1] - radii[0] + 2 * radius
 
 
 def _spread(capacities: Sequence[int], seats: int) -> list[int]:
@@ -180,7 +192,10 @@ def compute_semicircle(seats: int) -> SeatLayout:
         return _cut_ring(angle, radii[0] - 2 * radius, 1 + radius, 0.0)
 
     radii = sorted({at for _, at in placed}) or [1.0]
+    middle, depth = _compute_band(radii, radius)
     return SeatLayout(
+        bands=(((-middle, 0.0, 0.0), (middle, 0.0, middle)),),
+        band_depth=depth,
         centres=tuple((at * math.cos(angle), at * math.sin(angle)) for angle, at in placed),
         seat_radius=radius,
         guides=tuple(((-at, 0.0, 0.0), (at, 0.0, at)) for at in radii),
@@ -229,7 +244,17 @@ def compute_horseshoe(seats: int) -> SeatLayout:
             return Mark(((0.0, lift + inner), top), top)
         return Mark(_cut_bench(here, there, spacing, inner, outer), top)
 
+    middle, depth = _compute_band(radii, radius)
     return SeatLayout(
+        bands=(
+            (
+                (-middle, 0.0, 0.0),
+                (-middle, lift, 0.0),
+                (middle, lift, middle),
+                (middle, 0.0, 0.0),
+            ),
+        ),
+        band_depth=depth,
         centres=centres,
         seat_radius=radius,
         guides=tuple(
@@ -264,7 +289,10 @@ def compute_circle(seats: int) -> SeatLayout:
         angle = (placed[number - 1][0] + placed[number][0]) / 2
         return _cut_ring(-math.pi / 2 - angle, radii[0] - 2 * radius, 1 + radius, 0.0)
 
+    middle, depth = _compute_band(radii, radius)
     return SeatLayout(
+        bands=(((0.0, -middle, 0.0), (0.0, middle, middle), (0.0, -middle, middle)),),
+        band_depth=depth,
         centres=tuple((-at * math.sin(angle), -at * math.cos(angle)) for angle, at in placed),
         seat_radius=radius,
         guides=tuple(((-at, 0.0, 0.0), (at, 0.0, at), (-at, 0.0, at)) for at in radii),
@@ -359,7 +387,15 @@ def compute_opposing_benches(seats: int, left: int | None = None) -> SeatLayout:
         return Mark(_cut_bench(here, there, unit, inner, outer), top)
 
     columns_used = sorted({x for x, _ in centres})
+    # as long as the seats on each side, also where the last row is not full
+    middle, foot = (inner + outer) / 2, -_SEAT * unit / 2
+    ends = [foot + count / columns * unit for count in (first, seats - first)]
     return SeatLayout(
+        bands=(
+            ((-middle, foot, 0.0), (-middle, ends[0], 0.0)),
+            ((middle, ends[1], 0.0), (middle, foot, 0.0)),
+        ),
+        band_depth=(columns - (1 - _SEAT)) * unit,
         centres=centres,
         seat_radius=_SEAT * unit / 2,
         guides=tuple(
@@ -404,7 +440,10 @@ def compute_classroom(seats: int) -> SeatLayout:
         )
         return Mark(points, points[-1])
 
+    half = (columns - (1 - _SEAT)) / 2 * unit
     return SeatLayout(
+        bands=(((-half, (front + top) / 2, 0.0), (half, (front + top) / 2, 0.0)),),
+        band_depth=(rows - (1 - _SEAT)) * unit,
         centres=centres,
         seat_radius=_SEAT * unit / 2,
         guides=tuple(
