@@ -47,7 +47,10 @@ first is the plan. The second is answered in the simplest way: each party gets t
 follow each other in the order of the plan, so it sits together. Who gets which block is argued
 about in real chambers, and `Hales.CongressSeatAllocation.2019` treats it as an optimisation: with
 the places given, each party sits as closely together as possible (its models in sections 3 and
-4), and rules such as a side of the chamber or a number of front seats are constraints. That is not
+4), and rules such as a side of the chamber or a number of front seats are constraints. It
+measures closeness along the seats that are neighbours, and notes that two banks with an aisle
+between them fall into two parts that do not connect (its section 1); its case is the Congreso de
+los Diputados of Spain. That is not
 built. It would be a second function between the plan and the drawing, and would change neither.
 
 ## Drawings of numbers
