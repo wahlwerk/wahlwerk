@@ -38,6 +38,7 @@ from wahlwerk.errors import StepError, UnresolvedTieError
 from wahlwerk.facts import Fact
 from wahlwerk.io import Bundle
 from wahlwerk.model import (
+    ABSTAIN,
     VOTES,
     Chamber,
     Counts,
@@ -53,13 +54,16 @@ __all__ = [
     "SIZE_CAUCUS",
     "CHAMBER",
     "DECISION",
+    "DECISION_END_OF_TERM",
     "DIVISION",
+    "DIVISION_END_OF_TERM",
     "NUMBER_BALLOT",
     "VOTES_BALLOT",
     "VOTES_BY_CAUCUS",
     "CountBallot",
     "CountBallotByCaucus",
     "DecideByMajority",
+    "DecideEndOfTerm",
     "RepeatBallots",
     "SIZE_CHAMBER",
     "ELECTION",
@@ -119,6 +123,15 @@ DIVISION = Fact("division", Division, "The recorded votes of the chamber on one 
 NUMBER_BALLOT = Fact("number_ballot", int, "The ballot that is being counted, from 1.")
 VOTES_BALLOT = Fact("votes_ballot", dict, "The votes per option in the ballot counted.")
 DECISION = Fact("decision", Decision, "What the last ballot decided.")
+DIVISION_END_OF_TERM = Fact(
+    "division_end_of_term",
+    tuple,
+    "The recorded vote on ending the term early, as a tuple of one division; empty if none "
+    "was held.",
+)
+DECISION_END_OF_TERM = Fact(
+    "decision_end_of_term", Decision, "Whether the chamber ended its term early."
+)
 VOTES_BY_CAUCUS = Fact(
     "votes_by_caucus", dict, "Per caucus, the votes per option in the ballot counted."
 )
@@ -674,6 +687,63 @@ class FormChamber(Step):
 # ----------------------------------------------------------------------
 # ballot: from the chamber to a decision
 # ----------------------------------------------------------------------
+BASES = ("members", "votes_cast", "votes_without_abstentions")
+"""What a majority can be taken of."""
+
+
+def _count_ballot(name: str, division: Division, number: int, chamber: Chamber) -> dict[str, int]:
+    """The votes of ballot ``number``, refused if the chamber cannot have cast them."""
+    votes = dict(division.ballots[number - 1])
+    if division.choices:
+        seats = {mandate.id for mandate in chamber.mandates}
+        strangers = sorted(set(division.choices[number - 1]) - seats)
+        if strangers:
+            raise StepError(
+                f"{name}: ballot {number} records the choice of {strangers[:3]}, "
+                "which are not mandates of the chamber"
+            )
+    if _total(votes) > chamber.size:
+        raise StepError(
+            f"{name}: ballot {number} records {_total(votes)} votes, "
+            f"the chamber has {chamber.size} members"
+        )
+    return votes
+
+
+def _compute_base(name: str, of: str, division: Division, votes: dict[str, int], size: int) -> int:
+    """The number a majority is taken of, one of :data:`BASES`."""
+    if of == "members":
+        return size
+    if of == "votes_cast":
+        return _total(votes)
+    # an abstention under another name would be counted as a vote cast
+    if ABSTAIN not in division.options:
+        raise StepError(
+            f"{name}: abstentions are not votes cast, and the record does not say how many "
+            f"there were; its options {list(division.options)} must list {ABSTAIN!r}"
+        )
+    return sum(count for option, count in votes.items() if option != ABSTAIN)
+
+
+def _decide(
+    division: Division, votes: dict[str, int], needed: int, *, base: str, number: int
+) -> Decision:
+    """The decision of a ballot: the leading candidate wins with at least ``needed`` votes."""
+    # only a candidate can win; votes against and abstentions are counted, not chosen
+    standing = {name: votes[name] if name in votes else 0 for name in division.candidates}
+    leading = calc.compute_leaders(standing)
+    most = standing[leading[0]]
+    is_reached = most >= needed and len(leading) == 1
+    return Decision(
+        is_reached=is_reached,
+        chosen=leading[0] if is_reached else None,
+        votes=most,
+        votes_needed=needed,
+        base=base,
+        number_ballot=number,
+    )
+
+
 @dataclass(frozen=True, kw_only=True)
 class CountBallot(Step):
     """Take the votes of the ballot in turn from the record of the division.
@@ -701,22 +771,8 @@ class CountBallot(Step):
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         division = cast(Division, facts["division"])
         number = cast(int, facts["number_ballot"])
-        members = cast(Chamber, facts["chamber"]).size
-        votes = dict(division.ballots[number - 1])
-        if division.choices:
-            seats = {mandate.id for mandate in cast(Chamber, facts["chamber"]).mandates}
-            strangers = sorted(set(division.choices[number - 1]) - seats)
-            if strangers:
-                raise StepError(
-                    f"{self.name}: ballot {number} records the choice of {strangers[:3]}, "
-                    "which are not mandates of the chamber"
-                )
-        if _total(votes) > members:
-            raise StepError(
-                f"{self.name}: ballot {number} records {_total(votes)} votes, "
-                f"the chamber has {members} members"
-            )
-        return {"votes_ballot": votes}
+        chamber = cast(Chamber, facts["chamber"])
+        return {"votes_ballot": _count_ballot(self.name, division, number, chamber)}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -760,11 +816,17 @@ class DecideByMajority(Step):
     ----------
     of : str
         What the majority is taken of: ``members`` for the members of the chamber,
-        ``votes_cast`` for the votes cast in the ballot.
+        ``votes_cast`` for everything cast in the ballot, abstentions included,
+        ``votes_without_abstentions`` where the law counts an abstention as no vote.
     share : Fraction
         The share that has to be exceeded, e.g. ``Fraction(1, 2)``.
     provision : str or None
         The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If abstentions are to be left out and the record does not list them.
     """
 
     of: str
@@ -772,8 +834,8 @@ class DecideByMajority(Step):
     phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
 
     def __post_init__(self) -> None:
-        if self.of not in ("members", "votes_cast"):
-            raise StepError(f"a majority is taken of 'members' or 'votes_cast', not {self.of!r}")
+        if self.of not in BASES:
+            raise StepError(f"a majority is taken of one of {list(BASES)}, not of {self.of!r}")
 
     def get_reads(self) -> tuple[Fact, ...]:
         return (DIVISION, NUMBER_BALLOT, VOTES_BALLOT, CHAMBER)
@@ -784,23 +846,87 @@ class DecideByMajority(Step):
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         division = cast(Division, facts["division"])
         votes = cast(dict[str, int], facts["votes_ballot"])
-        members = cast(Chamber, facts["chamber"]).size
-        base = members if self.of == "members" else _total(votes)
+        size = cast(Chamber, facts["chamber"]).size
+        base = _compute_base(self.name, self.of, division, votes, size)
         needed = calc.compute_majority_needed(base, self.share)
-        # only a candidate can win; votes against and abstentions are counted, not chosen
-        standing = {name: votes[name] if name in votes else 0 for name in division.candidates}
-        leading = calc.compute_leaders(standing)
-        most = standing[leading[0]]
-        is_reached = most >= needed and len(leading) == 1
-        decision = Decision(
-            is_reached=is_reached,
-            chosen=leading[0] if is_reached else None,
-            votes=most,
-            votes_needed=needed,
-            base=self.of,
-            number_ballot=cast(int, facts["number_ballot"]),
-        )
-        return {"decision": decision}
+        number = cast(int, facts["number_ballot"])
+        return {"decision": _decide(division, votes, needed, base=self.of, number=number)}
+
+
+@dataclass(frozen=True, kw_only=True)
+class DecideEndOfTerm(Step):
+    """After ballots without a result, let the chamber decide on ending its term early.
+
+    The vote is a question of its own, with its own record. If the term is ended, no
+    further ballot is held; if it is not, the next ballot follows.
+
+    Parameters
+    ----------
+    after : int
+        How many ballots without a result come before this vote.
+    share : Fraction
+        The share of the members that has to be exceeded, e.g. ``Fraction(1, 2)``.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If the record does not follow this order: a further ballot without this vote or
+        after the term was ended, or this vote before it is due. Also if the record is
+        not one ballot of the same body on one proposal.
+    """
+
+    after: int
+    share: Fraction
+    phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (DIVISION, DECISION, DIVISION_END_OF_TERM, CHAMBER)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (DECISION_END_OF_TERM,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object] | Skipped:
+        election = cast(Division, facts["division"])
+        last = cast(Decision, facts["decision"])
+        held = cast(tuple[Division, ...], facts["division_end_of_term"])
+        on_record = len(election.ballots)
+        is_due = on_record >= self.after and not last.is_reached
+        if not held:
+            if on_record > self.after:
+                raise StepError(
+                    f"{self.name}: ballot {self.after + 1} is on record without the vote on "
+                    "ending the term that comes before it"
+                )
+            if last.is_reached:
+                return Skipped(f"ballot {last.number_ballot} decided")
+            return Skipped("no vote on ending the term is on record")
+        if not is_due:
+            raise StepError(
+                f"{self.name}: a vote on ending the term is on record, but it is held only "
+                f"after {self.after} ballots without a result"
+            )
+        question = held[0]
+        if len(held) > 1 or len(question.ballots) != 1 or len(question.candidates) != 1:
+            raise StepError(
+                f"{self.name}: the vote on ending the term is one ballot on one proposal"
+            )
+        if question.body != election.body:
+            raise StepError(
+                f"{self.name}: the vote on ending the term is of {question.body!r}, "
+                f"the ballots are of {election.body!r}"
+            )
+        chamber = cast(Chamber, facts["chamber"])
+        votes = _count_ballot(self.name, question, 1, chamber)
+        needed = calc.compute_majority_needed(chamber.size, self.share)
+        decision = _decide(question, votes, needed, base="members", number=1)
+        if decision.is_reached and on_record > self.after:
+            raise StepError(
+                f"{self.name}: the term was ended with {decision.votes} votes, but ballot "
+                f"{self.after + 1} is on record"
+            )
+        return {"decision_end_of_term": decision}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -813,17 +939,24 @@ class RepeatBallots(Loop):
         The steps of one ballot: count it, decide it.
     number_ballots : int
         How many ballots this rule covers.
+    number_first : int
+        The first ballot this rule covers. A law that decides later ballots by another
+        majority has a rule of its own for them.
+    is_last_rule : bool
+        Whether no other rule of the law covers further ballots.
     provision : str or None
         The provision of the law this step follows.
 
     Raises
     ------
     StepError
-        If a ballot is on record that this rule does not cover, or ballots are on
-        record after one has decided.
+        If a ballot is on record that no rule covers, or ballots are on record after
+        one has decided.
     """
 
     number_ballots: int
+    number_first: int = 1
+    is_last_rule: bool = True
     phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
 
     def get_own_reads(self) -> tuple[Fact, ...]:
@@ -834,15 +967,16 @@ class RepeatBallots(Loop):
 
     def repeat(self, start: Mapping[str, object], rounds: Rounds) -> None:
         on_record = len(cast(Division, start["division"]).ballots)
-        for number in range(1, on_record + 1):
-            if number > self.number_ballots:
-                raise StepError(
-                    f"{self.name}: ballot {number} is on record, and this rule covers "
-                    f"{self.number_ballots} ballots; the rule for the next one is not built"
-                )
+        last = self.number_first + self.number_ballots - 1
+        for number in range(self.number_first, min(on_record, last) + 1):
             state = rounds.run({"number_ballot": number})
             rounds.keep()
             if cast(Decision, state["decision"]).is_reached and number < on_record:
                 raise StepError(
                     f"{self.name}: ballot {number} decided, but {on_record} ballots are on record"
                 )
+        if self.is_last_rule and on_record > last:
+            raise StepError(
+                f"{self.name}: ballot {last + 1} is on record, and this rule covers "
+                f"{self.number_ballots} ballots, up to ballot {last}"
+            )

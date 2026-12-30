@@ -30,7 +30,7 @@ the id of the `Law` object in the code.
 | --- | --- | --- |
 | [de.st.lwg.2021](de.st.lwg.2021.md) | Landtag of Sachsen-Anhalt | Built, two elections reproduced. Text read on 2026-12-30. |
 | [de.mv.lkwg.2011](de.mv.lkwg.2011.md) | Landtag of Mecklenburg-Vorpommern | Built, four elections reproduced. Text read on 2026-12-30; the versions for 2011 and 2016 not. |
-| [de.st.verf.2020.art65](de.st.verf.2020.art65.md) | Landtag of Sachsen-Anhalt, election of the Ministerpräsident | Built for the first two ballots, one vote reproduced. Text read on 2026-12-30. |
+| [de.st.verf.2020.art65](de.st.verf.2020.art65.md) | Landtag of Sachsen-Anhalt, election of the Ministerpräsident | Built, two votes reproduced; the third ballot has no vote on record. Text read on 2026-12-30. |
 | de.st.lwg.2016 | Landtag of Sachsen-Anhalt | Note in `.github-private/notes/laws/`, no code. |
 | de.mv.lwg.1994 | Landtag of Mecklenburg-Vorpommern | Note in `.github-private/notes/laws/`, text missing. |
 

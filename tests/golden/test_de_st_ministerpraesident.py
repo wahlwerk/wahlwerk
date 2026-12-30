@@ -17,7 +17,13 @@ import pytest
 
 from wahlwerk.io import read_bundle, read_division
 from wahlwerk.model import Chamber, Decision
-from wahlwerk.rules import CHAMBER, DIVISION, ELECTION, get_election_inputs
+from wahlwerk.rules import (
+    CHAMBER,
+    DIVISION,
+    DIVISION_END_OF_TERM,
+    ELECTION,
+    get_election_inputs,
+)
 from wahlwerk.systems.de import LAWS
 from wahlwerk.trace import Trace
 
@@ -39,7 +45,7 @@ def vote(election: Trace) -> Trace:
     law = LAWS.get_in_force(BODY, division.day, matter=division.matter)
     assert law.id == "de.st.verf.2020.art65"
     return law.run(
-        {CHAMBER: election.get_fact("chamber"), DIVISION: division},
+        {CHAMBER: election.get_fact("chamber"), DIVISION: division, DIVISION_END_OF_TERM: ()},
         origins={"chamber": election},
     )
 
@@ -68,6 +74,12 @@ def test_every_ballot_is_in_the_trace_with_its_provision(vote: Trace) -> None:
     assert [(e.step, e.round) for e in vote.entries] == [
         ("RepeatBallots", 0), ("CountBallot", 0), ("DecideByMajority", 0),
         ("RepeatBallots", 1), ("CountBallot", 1), ("DecideByMajority", 1),
+        ("DecideEndOfTerm", None), ("RepeatBallots", 0),
     ]  # fmt: skip
     assert all(e.provision and e.provision.startswith("Art. 65") for e in vote.entries)
     assert {e.phase for e in vote.entries} == {"ballot"}
+    # the second ballot decided, so the rest of Art. 65 (2) did not apply, and says so
+    assert [e.skipped_because for e in vote.entries[-2:]] == [
+        "ballot 2 decided",
+        "no round was due",
+    ]

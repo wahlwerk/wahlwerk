@@ -17,7 +17,13 @@ import pytest
 from wahlwerk import calc
 from wahlwerk.io import read_bundle, read_division
 from wahlwerk.model import Chamber, Decision, Division
-from wahlwerk.rules import CHAMBER, DIVISION, ELECTION, get_election_inputs
+from wahlwerk.rules import (
+    CHAMBER,
+    DIVISION,
+    DIVISION_END_OF_TERM,
+    ELECTION,
+    get_election_inputs,
+)
 from wahlwerk.systems.de import LAWS
 from wahlwerk.trace import Trace
 
@@ -43,7 +49,7 @@ def vote(election: Trace, division: Division) -> Trace:
     law = LAWS.get_in_force(BODY, division.day, matter=division.matter)
     assert law.id == "de.st.verf.2020.art65"
     return law.run(
-        {CHAMBER: election.get_fact("chamber"), DIVISION: division},
+        {CHAMBER: election.get_fact("chamber"), DIVISION: division, DIVISION_END_OF_TERM: ()},
         origins={"chamber": election},
     )
 
@@ -95,4 +101,4 @@ def test_the_caucuses_by_party_have_the_published_strengths(vote: Trace) -> None
 
 def test_the_decision_leads_back_to_the_election(election: Trace, vote: Trace) -> None:
     assert vote.get_origin("chamber") is election
-    assert [e.round for e in vote.entries] == [0, 0, 0, 1, 1, 1]
+    assert [e.round for e in vote.entries if e.writes] == [0, 0, 0, 1, 1, 1]

@@ -2,9 +2,9 @@
 
 The page of this rule, provision by provision, is ``docs/laws/de.st.verf.2020.art65.md``.
 
-Built are the first two ballots, each decided by the majority of the members of the
-Landtag. Not built: the vote on ending the term early and the further ballot by the
-majority of the votes cast (Art. 65 (2) S. 3 to 5).
+Two ballots are decided by the majority of the members of the Landtag. If neither gives
+a result, the Landtag votes on ending the term early, and if it does not end it, a third
+ballot is decided by the majority of the votes cast.
 """
 
 from __future__ import annotations
@@ -13,9 +13,19 @@ from fractions import Fraction
 
 from wahlwerk.engine import Phase
 from wahlwerk.law import Law
-from wahlwerk.rules import CHAMBER, DIVISION, CountBallot, DecideByMajority, RepeatBallots
+from wahlwerk.rules import (
+    CHAMBER,
+    DIVISION,
+    DIVISION_END_OF_TERM,
+    CountBallot,
+    DecideByMajority,
+    DecideEndOfTerm,
+    RepeatBallots,
+)
 
 __all__ = ["VERF_2020_ART_65"]
+
+HALF = Fraction(1, 2)
 
 VERF_2020_ART_65 = Law(
     id="de.st.verf.2020.art65",
@@ -30,7 +40,7 @@ VERF_2020_ART_65 = Law(
         "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
         "Gesetze_8.WP/2022_07_Landesverfassung_LV.pdf"
     ),
-    inputs=(CHAMBER, DIVISION),
+    inputs=(CHAMBER, DIVISION, DIVISION_END_OF_TERM),
     protocol=(
         Phase(
             "ballot",
@@ -38,12 +48,25 @@ VERF_2020_ART_65 = Law(
                 RepeatBallots(
                     block=(
                         CountBallot(provision="Art. 65 (1)"),
-                        DecideByMajority(
-                            of="members", share=Fraction(1, 2), provision="Art. 65 (2) S. 1, 3"
-                        ),
+                        DecideByMajority(of="members", share=HALF, provision="Art. 65 (2) S. 1, 3"),
                     ),
                     number_ballots=2,
+                    is_last_rule=False,
                     provision="Art. 65 (2) S. 1, 2",
+                ),
+                DecideEndOfTerm(after=2, share=HALF, provision="Art. 65 (2) S. 3, 4"),
+                RepeatBallots(
+                    block=(
+                        CountBallot(provision="Art. 65 (1)"),
+                        DecideByMajority(
+                            of="votes_without_abstentions",
+                            share=HALF,
+                            provision="Art. 65 (2) S. 5; Art. 51 (1) S. 2, (1a)",
+                        ),
+                    ),
+                    number_first=3,
+                    number_ballots=1,
+                    provision="Art. 65 (2) S. 4",
                 ),
             ),
         ),

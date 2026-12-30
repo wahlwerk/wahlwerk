@@ -13,6 +13,7 @@ from datetime import date
 from wahlwerk.errors import InputError
 
 __all__ = [
+    "ABSTAIN",
     "VOTES",
     "Caucus",
     "Chamber",
@@ -29,6 +30,10 @@ __all__ = [
 VOTES = "votes"
 """The kind of count that is cast for an option. Every other kind counts people or
 papers (those entitled to vote, those who voted, invalid votes) and has no option."""
+
+ABSTAIN = "abstain"
+"""The option of a division that stands for an abstention. A law may not count it as a
+vote cast, so a record always uses this name."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -531,7 +536,8 @@ class Decision:
     votes_needed : int
         The votes the rule asks for.
     base : str
-        What the majority was taken of, e.g. ``members``.
+        What the majority was taken of: ``members``, ``votes_cast`` or
+        ``votes_without_abstentions``.
     number_ballot : int
         The ballot this was decided in, counted from 1.
     """
