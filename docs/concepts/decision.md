@@ -15,7 +15,8 @@ candidate won, with how many votes, how many were needed and what they were take
 - Where abstentions are left out, the record has to list them, or the run stops.
 - The members are counted from the chamber, and the chamber comes from the trace of the
   election that formed it. So a decision leads back to the tally.
-- A ballot on record that the rule does not cover stops the run.
+- A ballot on record that the rule does not cover stops the run. A rule covers a set
+  number of ballots, or every further one where the law sets no number.
 
 ## A decision between two ballots
 

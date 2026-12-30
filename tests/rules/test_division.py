@@ -40,7 +40,7 @@ def division(*ballots: dict[str, int], candidates: tuple[str, ...] = ("yes",)) -
     )
 
 
-def decide(record: Division, seats: int, of: str, number_ballots: int = 2) -> Decision:
+def decide(record: Division, seats: int, of: str, number_ballots: int | None = 2) -> Decision:
     rule = RepeatBallots(
         block=(CountBallot(), DecideByMajority(of=of, share=Fraction(1, 2))),
         number_ballots=number_ballots,
@@ -129,3 +129,12 @@ def test_a_vote_by_hand_that_cannot_be_right_is_refused() -> None:
         compute_decision(TEN, {"yes": 6, "no": 4}, of="votes_without_abstentions")
     with pytest.raises(InputError):
         compute_decision(TEN, {"aye": 6, "no": 4}, of="members")
+
+
+def test_a_rule_without_a_number_covers_every_ballot_on_record() -> None:
+    failed = {"yes": 5, "no": 5}
+    record = division(failed, failed, failed, {"yes": 6, "no": 4})
+    decision = decide(record, 10, "members", number_ballots=None)
+    assert (decision.is_reached, decision.number_ballot) == (True, 4)
+    with pytest.raises(StepError, match="ballot 3 is on record"):
+        decide(record, 10, "members", number_ballots=2)

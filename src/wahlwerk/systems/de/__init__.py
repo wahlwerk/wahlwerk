@@ -1,11 +1,13 @@
 """Germany: the laws on record, and the registry that finds one by body and day.
 
-Each Land has a folder with its own laws and its own ``LAWS``. Here they stand together.
+Each Land has a folder with its own laws and its own ``LAWS``, and so has the Bund. Here they
+stand together.
 """
 
 from wahlwerk.law import LawRegistry
-from wahlwerk.systems.de import be, mv, st
+from wahlwerk.systems.de import be, bund, mv, st
 from wahlwerk.systems.de.be import LWAHLG_1990, LWAHLG_1995, LWAHLG_1999, LWAHLG_2006, LWAHLG_2025
+from wahlwerk.systems.de.bund import GG_1949_ART_63, GG_1949_ART_67
 from wahlwerk.systems.de.mv import LKWG_2011
 from wahlwerk.systems.de.parties import PARTY_COLORS
 from wahlwerk.systems.de.st import (
@@ -21,6 +23,8 @@ from wahlwerk.systems.de.st import (
 )
 
 __all__ = [
+    "GG_1949_ART_63",
+    "GG_1949_ART_67",
     "LAWS",
     "LKWG_2011",
     "LWAHLG_1990",
@@ -40,5 +44,5 @@ __all__ = [
     "VERF_2020_ART_78",
 ]
 
-LAWS = LawRegistry([*be.LAWS, *mv.LAWS, *st.LAWS])
+LAWS = LawRegistry([*be.LAWS, *bund.LAWS, *mv.LAWS, *st.LAWS])
 """Every German law on record."""

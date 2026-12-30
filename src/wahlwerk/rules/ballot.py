@@ -402,8 +402,9 @@ class RepeatBallots(Loop):
     ----------
     block : tuple of Step
         The steps of one ballot: count it, decide it.
-    number_ballots : int
-        How many ballots this rule covers.
+    number_ballots : int or None
+        How many ballots this rule covers. ``None`` where the law sets no number: the rule
+        then covers every further ballot on record.
     number_first : int
         The first ballot this rule covers. A law that decides later ballots by another
         majority has a rule of its own for them.
@@ -419,7 +420,7 @@ class RepeatBallots(Loop):
         one has decided.
     """
 
-    number_ballots: int
+    number_ballots: int | None
     number_first: int = 1
     is_last_rule: bool = True
     phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
@@ -432,7 +433,11 @@ class RepeatBallots(Loop):
 
     def repeat(self, start: Mapping[str, object], rounds: Rounds) -> None:
         on_record = len(cast(Division, start["division"]).ballots)
-        last = self.number_first + self.number_ballots - 1
+        # without a number of its own the rule runs to the last ballot on record
+        if self.number_ballots is None:
+            last = on_record
+        else:
+            last = self.number_first + self.number_ballots - 1
         for number in range(self.number_first, min(on_record, last) + 1):
             state = rounds.run({"number_ballot": number})
             rounds.keep()
