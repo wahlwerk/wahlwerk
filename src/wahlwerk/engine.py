@@ -112,7 +112,8 @@ class Loop(Step):
 
     def get_reads(self) -> tuple[Fact, ...]:
         """What the block needs from outside, and what the loop itself reads."""
-        written: set[str] = set()
+        # what the loop sets before a round is there for the block
+        written: set[str] = {fact.name for fact in self.get_own_writes()}
         needed: dict[str, Fact] = {fact.name: fact for fact in self.get_own_reads()}
         for step in self.block:
             for fact in step.get_reads():

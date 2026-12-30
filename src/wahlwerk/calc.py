@@ -14,6 +14,7 @@ __all__ = [
     "compute_leaders",
     "compute_largest_remainder",
     "compute_majority_first",
+    "compute_majority_needed",
     "compute_passing_share",
     "compute_whole_seats",
 ]
@@ -119,6 +120,35 @@ def compute_majority_first(
         if 2 * count > total and 2 * plain[name] <= seats:
             return compute_largest_remainder(votes, seats, first=name)
     return plain, tied
+
+
+def compute_majority_needed(base: int, share: Fraction = Fraction(1, 2)) -> int:
+    """The fewest votes that are more than ``share`` of ``base``.
+
+    Parameters
+    ----------
+    base : int
+        What the majority is taken of: the members of a chamber, the votes cast.
+    share : Fraction, optional
+        The share that has to be exceeded. One half by default.
+
+    Returns
+    -------
+    int
+        The smallest whole number greater than ``share * base``.
+
+    Examples
+    --------
+    >>> compute_majority_needed(97)
+    49
+    >>> compute_majority_needed(96)
+    49
+    >>> compute_majority_needed(97, Fraction(2, 3))
+    65
+    """
+    if base < 0:
+        raise ValueError(f"a majority cannot be taken of {base}")
+    return int(base * share) + 1
 
 
 def compute_whole_seats(part: Fraction, total: Fraction, seats: int) -> int:

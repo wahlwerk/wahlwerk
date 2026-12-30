@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
+from datetime import date
 
 from wahlwerk.errors import InputError
 
@@ -15,6 +16,8 @@ __all__ = [
     "VOTES",
     "Chamber",
     "Counts",
+    "Decision",
+    "Division",
     "Hierarchy",
     "Mandate",
     "Tally",
@@ -339,3 +342,83 @@ class Chamber:
         for mandate in self.mandates:
             seats[mandate.party] = seats[mandate.party] + 1 if mandate.party in seats else 1
         return seats
+
+
+@dataclass(frozen=True)
+class Division:
+    """The votes of a chamber on one question, ballot by ballot.
+
+    What can be voted for is not limited: the options are the names the record uses
+    (yes, no and abstain, or the names of several persons). A secret vote is recorded
+    as counts per option.
+
+    Parameters
+    ----------
+    body : str
+        The key of the body that voted.
+    day : date
+        The day of the vote.
+    subject : str
+        What was voted on, in words.
+    options : tuple of str
+        Every option a vote could be cast for.
+    candidates : tuple of str
+        The options that can win: ``yes`` for a motion, the persons in an election.
+    ballots : tuple of Mapping of str to int
+        Per ballot, in order, the votes per option.
+    is_secret : bool
+        Whether the vote was secret, so that only counts exist.
+    """
+
+    body: str
+    day: date
+    subject: str
+    options: tuple[str, ...]
+    candidates: tuple[str, ...]
+    ballots: tuple[Mapping[str, int], ...]
+    is_secret: bool
+
+    def __post_init__(self) -> None:
+        if not self.ballots:
+            raise InputError(f"the division on {self.subject!r} holds no ballot")
+        unknown = sorted(set(self.candidates) - set(self.options))
+        if not self.candidates or unknown:
+            raise InputError(
+                f"the candidates of a division are among its options; "
+                f"candidates {list(self.candidates)}, options {list(self.options)}"
+            )
+        for number, ballot in enumerate(self.ballots, start=1):
+            for option, count in ballot.items():
+                if option not in self.options or count < 0:
+                    raise InputError(
+                        f"ballot {number}: {count} votes for {option!r}; the options are "
+                        f"{list(self.options)} and a count is never negative"
+                    )
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What a ballot decided, with the numbers it rests on.
+
+    Parameters
+    ----------
+    is_reached : bool
+        Whether a candidate got the votes the rule asks for.
+    chosen : str or None
+        The winning candidate, ``None`` if none won.
+    votes : int
+        The votes of the leading candidate.
+    votes_needed : int
+        The votes the rule asks for.
+    base : str
+        What the majority was taken of, e.g. ``members``.
+    number_ballot : int
+        The ballot this was decided in, counted from 1.
+    """
+
+    is_reached: bool
+    chosen: str | None
+    votes: int
+    votes_needed: int
+    base: str
+    number_ballot: int

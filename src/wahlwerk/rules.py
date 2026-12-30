@@ -17,6 +17,12 @@ The phases these steps stand in:
     Dividing the seats, deducting, raising the chamber and dividing again.
 ``form``
     Putting the mandates together as the chamber.
+
+A vote in a chamber has one phase:
+
+``ballot``
+    Counting the votes of a ballot and deciding by the majority the law asks for,
+    ballot after ballot.
 """
 
 from __future__ import annotations
@@ -31,11 +37,28 @@ from wahlwerk.engine import Loop, Rounds, Step
 from wahlwerk.errors import StepError, UnresolvedTieError
 from wahlwerk.facts import Fact
 from wahlwerk.io import Bundle
-from wahlwerk.model import VOTES, Chamber, Counts, Hierarchy, Mandate, Tally, UnitResult
+from wahlwerk.model import (
+    VOTES,
+    Chamber,
+    Counts,
+    Decision,
+    Division,
+    Hierarchy,
+    Mandate,
+    Tally,
+    UnitResult,
+)
 
 __all__ = [
     "SIZE_CAUCUS",
     "CHAMBER",
+    "DECISION",
+    "DIVISION",
+    "NUMBER_BALLOT",
+    "VOTES_BALLOT",
+    "CountBallot",
+    "DecideByMajority",
+    "RepeatBallots",
     "SIZE_CHAMBER",
     "ELECTION_INPUTS",
     "ENTITLEMENT",
@@ -84,6 +107,12 @@ SEATS_LIST = Fact("seats_list", dict, "The seats each party fills from its list.
 OVERHANG = Fact("overhang", dict, "The unit seats each party won beyond its entitlement.")
 SIZE_CAUCUS = Fact("size_caucus", int, "The seats a party needs to form a caucus.")
 CHAMBER = Fact("chamber", Chamber, "The mandates of the body after the election.")
+
+
+DIVISION = Fact("division", Division, "The recorded votes of the chamber on one question.")
+NUMBER_BALLOT = Fact("number_ballot", int, "The ballot that is being counted, from 1.")
+VOTES_BALLOT = Fact("votes_ballot", dict, "The votes per option in the ballot counted.")
+DECISION = Fact("decision", Decision, "What the last ballot decided.")
 
 
 def get_counts_fact(section: str, level: str, by: str) -> Fact:
@@ -631,3 +660,138 @@ class FormChamber(Step):
         for party, seats in seats_list.items():
             mandates += [Mandate(f"list.{party}.{n:03d}", party, None) for n in range(1, seats + 1)]
         return {"chamber": Chamber(tuple(mandates), cast(int, facts["size_minimum"]))}
+
+
+# ----------------------------------------------------------------------
+# ballot: from the chamber to a decision
+# ----------------------------------------------------------------------
+@dataclass(frozen=True, kw_only=True)
+class CountBallot(Step):
+    """Take the votes of the ballot in turn from the record of the division.
+
+    Parameters
+    ----------
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If more votes are on record than the chamber has members.
+    """
+
+    phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (DIVISION, NUMBER_BALLOT, CHAMBER)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (VOTES_BALLOT,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        division = cast(Division, facts["division"])
+        number = cast(int, facts["number_ballot"])
+        members = cast(Chamber, facts["chamber"]).size
+        votes = dict(division.ballots[number - 1])
+        if _total(votes) > members:
+            raise StepError(
+                f"{self.name}: ballot {number} records {_total(votes)} votes, "
+                f"the chamber has {members} members"
+            )
+        return {"votes_ballot": votes}
+
+
+@dataclass(frozen=True, kw_only=True)
+class DecideByMajority(Step):
+    """Decide the ballot: the leading candidate wins with more than ``share`` of the base.
+
+    Parameters
+    ----------
+    of : str
+        What the majority is taken of: ``members`` for the members of the chamber,
+        ``votes_cast`` for the votes cast in the ballot.
+    share : Fraction
+        The share that has to be exceeded, e.g. ``Fraction(1, 2)``.
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    of: str
+    share: Fraction
+    phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
+
+    def __post_init__(self) -> None:
+        if self.of not in ("members", "votes_cast"):
+            raise StepError(f"a majority is taken of 'members' or 'votes_cast', not {self.of!r}")
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (DIVISION, NUMBER_BALLOT, VOTES_BALLOT, CHAMBER)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (DECISION,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        division = cast(Division, facts["division"])
+        votes = cast(dict[str, int], facts["votes_ballot"])
+        members = cast(Chamber, facts["chamber"]).size
+        base = members if self.of == "members" else _total(votes)
+        needed = calc.compute_majority_needed(base, self.share)
+        # only a candidate can win; votes against and abstentions are counted, not chosen
+        standing = {name: votes[name] if name in votes else 0 for name in division.candidates}
+        leading = calc.compute_leaders(standing)
+        most = standing[leading[0]]
+        is_reached = most >= needed and len(leading) == 1
+        decision = Decision(
+            is_reached=is_reached,
+            chosen=leading[0] if is_reached else None,
+            votes=most,
+            votes_needed=needed,
+            base=self.of,
+            number_ballot=cast(int, facts["number_ballot"]),
+        )
+        return {"decision": decision}
+
+
+@dataclass(frozen=True, kw_only=True)
+class RepeatBallots(Loop):
+    """Run the block for each ballot on record, until one decides.
+
+    Parameters
+    ----------
+    block : tuple of Step
+        The steps of one ballot: count it, decide it.
+    number_ballots : int
+        How many ballots this rule covers.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If a ballot is on record that this rule does not cover, or ballots are on
+        record after one has decided.
+    """
+
+    number_ballots: int
+    phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
+
+    def get_own_reads(self) -> tuple[Fact, ...]:
+        return (DIVISION,)
+
+    def get_own_writes(self) -> tuple[Fact, ...]:
+        return (NUMBER_BALLOT,)
+
+    def repeat(self, start: Mapping[str, object], rounds: Rounds) -> None:
+        on_record = len(cast(Division, start["division"]).ballots)
+        for number in range(1, on_record + 1):
+            if number > self.number_ballots:
+                raise StepError(
+                    f"{self.name}: ballot {number} is on record, and this rule covers "
+                    f"{self.number_ballots} ballots; the rule for the next one is not built"
+                )
+            state = rounds.run({"number_ballot": number})
+            rounds.keep()
+            if cast(Decision, state["decision"]).is_reached and number < on_record:
+                raise StepError(
+                    f"{self.name}: ballot {number} decided, but {on_record} ballots are on record"
+                )

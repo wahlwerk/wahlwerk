@@ -66,3 +66,17 @@ a kind, section or channel that `election.toml` does not declare, votes for an o
 that `options.csv` does not list, a counted unit that a hierarchy lacks, a unit whose
 parent is not listed, and the same count twice. The error is an `InputError` that
 names the file and, where there is one, the row.
+
+## Divisions: the votes of a chamber
+
+```
+divisions/<body>/<day>-<what>/
+  division.toml
+  ballots.csv
+```
+
+`division.toml` holds `schema`, `body`, `date`, `subject` (what was voted on),
+`options` (everything a vote could be cast for), `candidates` (the options that can
+win), `secret` (true or false) and `[source]`. `ballots.csv` has the columns
+`ballot,option,count`, with the ballots numbered from 1 without a gap.
+`wahlwerk.io.read_division` reads and checks both.
