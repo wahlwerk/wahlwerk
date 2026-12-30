@@ -30,6 +30,31 @@ The folder is named by the key of the body and the day of the vote
 | `hierarchies` | The names of the hierarchies. Each has a file in `units/`. | yes |
 | `[source]` | `publisher`, `title`, `url`, `licence`, `retrieved`, `sha256`, and the attribution the publisher asks for. | no, a missing field is logged as a warning |
 | `[build]` | The maker and what the bundle was made from. | no |
+| `[[lots]]` | The lots that were drawn, one table each (below). | no, most votes have none |
+
+### Lots
+
+A lot is recorded only if it was drawn. It settles the tie it was held for and no other
+([lot](concepts/lot.md)).
+
+```toml
+[[lots]]                      # two candidates with the same number of votes in a unit
+section = "person"
+unit = "constituency-7"
+tied = ["candidate-a", "candidate-b"]
+winners = ["candidate-b"]
+source = "Record of the constituency committee, 8 May 2026"
+
+[[lots]]                      # two parties tied for the last of 83 seats
+section = "list"
+seats_to_apportion = 83
+tied = ["party-a", "party-b"]
+winners = ["party-a"]
+source = "Record of the electoral committee, 12 May 2026"
+```
+
+`tied` and `winners` hold options for the seat of a unit and parties for a division of
+seats. A missing `source` is logged as a warning.
 
 ## tally.csv
 
@@ -64,7 +89,8 @@ and nothing reads or writes them.
 A missing file, other columns than the ones above, a count that is not a whole number,
 a kind, section or channel that `election.toml` does not declare, votes for an option
 that `options.csv` does not list, a counted unit that a hierarchy lacks, a unit whose
-parent is not listed, and the same count twice. The error is an `InputError` that
+parent is not listed, the same count twice, a lot that names an unknown section, unit,
+option or party, and two lots for one tie. The error is an `InputError` that
 names the file and, where there is one, the row.
 
 ## Divisions: the votes of a chamber

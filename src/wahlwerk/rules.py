@@ -51,6 +51,7 @@ from wahlwerk.model import (
     Departure,
     Division,
     Hierarchy,
+    Lot,
     Mandate,
     Quorum,
     ReserveList,
@@ -85,6 +86,8 @@ __all__ = [
     "ELECTION_INPUTS",
     "ENTITLEMENT",
     "HIERARCHIES",
+    "LOTS",
+    "LOT_ENTITLEMENT",
     "SEATS_LIST",
     "SIZE_MINIMUM",
     "OPTIONS",
@@ -120,7 +123,8 @@ name and the names left in a tie out."""
 TALLY = Fact("tally", Tally, "The counts of the vote at the lowest units.")
 OPTIONS = Fact("options", dict, "For every option the party behind it, or None.")
 HIERARCHIES = Fact("hierarchies", dict, "The ways the units group upwards, by name.")
-ELECTION_INPUTS = (TALLY, OPTIONS, HIERARCHIES)
+LOTS = Fact("lots", tuple, "The lots that were drawn in the election, empty if there were none.")
+ELECTION_INPUTS = (TALLY, OPTIONS, HIERARCHIES, LOTS)
 
 ELECTION = "election"
 """The matter of every law a body is elected under."""
@@ -130,6 +134,12 @@ SIZE_MINIMUM = Fact("size_minimum", int, "The seats the law gives the chamber at
 MANDATES_UNIT = Fact("mandates_unit", tuple, "The winner of the seat of each unit.")
 SEATS_TO_APPORTION = Fact("seats_to_apportion", int, "The seats divided among the parties.")
 ENTITLEMENT = Fact("entitlement", dict, "The seats each party is owed by its votes.")
+LOT_ENTITLEMENT = Fact(
+    "lot_entitlement",
+    tuple,
+    "The lot that gave the last seats of the division, as a tuple of one; empty if the "
+    "votes decided them.",
+)
 SEATS_LIST = Fact("seats_list", dict, "The seats each party fills from its list.")
 OVERHANG = Fact("overhang", dict, "The unit seats each party won beyond its entitlement.")
 SIZE_CAUCUS = Fact("size_caucus", int, "The seats a party needs to form a caucus.")
@@ -175,7 +185,23 @@ def get_election_inputs(bundle: Bundle) -> dict[Fact, object]:
         TALLY: bundle.tally,
         OPTIONS: dict(bundle.options),
         HIERARCHIES: dict(bundle.hierarchies),
+        LOTS: bundle.lots,
     }
+
+
+def _get_lot(
+    name: str, lots: tuple[Lot, ...], section: str, place: str | int, tied: tuple[str, ...]
+) -> Lot:
+    """The lot held for this tie; a tie without one stops the run."""
+    for lot in lots:
+        if lot.is_for(section, place, tied):
+            return lot
+    where = f"unit = {place!r}" if isinstance(place, str) else f"seats_to_apportion = {place}"
+    raise UnresolvedTieError(
+        f"{name}: {sorted(tied)} are tied; the law decides this by lot, and no lot is on "
+        f"record. If one was drawn, record it under [[lots]] in election.toml with "
+        f"section = {section!r}, {where} and tied = {sorted(tied)}"
+    )
 
 
 def _total(seats: Mapping[str, int]) -> int:
@@ -250,7 +276,7 @@ class SumVotes(Step):
             raise StepError(f"votes are summed by 'option' or 'party', not by {self.by!r}")
 
     def get_reads(self) -> tuple[Fact, ...]:
-        return ELECTION_INPUTS
+        return (TALLY, OPTIONS, HIERARCHIES)
 
     def get_writes(self) -> tuple[Fact, ...]:
         return (get_counts_fact(self.section, self.level, self.by),)
@@ -300,7 +326,7 @@ class ElectOnePerUnit(Step):
     Raises
     ------
     UnresolvedTieError
-        If two options lead a unit with the same number of votes.
+        If options lead a unit with the same number of votes and no lot is on record.
     """
 
     section: str
@@ -308,7 +334,7 @@ class ElectOnePerUnit(Step):
     phases: ClassVar[frozenset[str] | None] = frozenset({"qualify"})
 
     def get_reads(self) -> tuple[Fact, ...]:
-        return (get_counts_fact(self.section, self.level, "option"), OPTIONS)
+        return (get_counts_fact(self.section, self.level, "option"), OPTIONS, LOTS)
 
     def get_writes(self) -> tuple[Fact, ...]:
         return (MANDATES_UNIT,)
@@ -316,18 +342,16 @@ class ElectOnePerUnit(Step):
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         counts = cast(Counts, facts[self.get_reads()[0].name])
         party_of = cast(dict[str, str | None], facts["options"])
+        lots = cast(tuple[Lot, ...], facts["lots"])
         winners = []
         for unit in sorted(counts.rows):
             votes = counts.rows[unit]
             leading = calc.compute_leaders(votes)
+            lot = None
             if len(leading) > 1:
-                raise UnresolvedTieError(
-                    f"{self.name}: in {unit!r} {sorted(leading)} have the same number of "
-                    f"votes ({votes[leading[0]]}); the law decides this by lot, and no lot "
-                    "is on record"
-                )
-            (option,) = leading
-            winners.append(UnitResult(unit, option, party_of[option], votes[option]))
+                lot = _get_lot(self.name, lots, self.section, unit, leading)
+            (option,) = lot.winners if lot else leading
+            winners.append(UnitResult(unit, option, party_of[option], votes[option], lot))
         return {"mandates_unit": tuple(winners)}
 
 
@@ -446,7 +470,9 @@ class ApportionSeats(Step):
     Raises
     ------
     UnresolvedTieError
-        If the method cannot give the last seats without a draw.
+        If the method cannot give the last seats without a draw and no lot is on record.
+    StepError
+        If the lot on record gives more or fewer seats than were tied.
     """
 
     method: Method
@@ -455,20 +481,30 @@ class ApportionSeats(Step):
     phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
 
     def get_reads(self) -> tuple[Fact, ...]:
-        return (get_counts_fact(self.section, self.level, "eligible party"), SEATS_TO_APPORTION)
+        return (
+            get_counts_fact(self.section, self.level, "eligible party"),
+            SEATS_TO_APPORTION,
+            LOTS,
+        )
 
     def get_writes(self) -> tuple[Fact, ...]:
-        return (ENTITLEMENT,)
+        return (ENTITLEMENT, LOT_ENTITLEMENT)
 
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         votes = cast(Counts, facts[self.get_reads()[0].name]).compute_column_totals()
-        seats, tied = self.method(votes, cast(int, facts["seats_to_apportion"]))
-        if tied:
-            raise UnresolvedTieError(
-                f"{self.name}: {sorted(tied)} are tied for the last seats; the law decides "
-                "this by lot, and no lot is on record"
+        size = cast(int, facts["seats_to_apportion"])
+        seats, tied = self.method(votes, size)
+        if not tied:
+            return {"entitlement": seats, "lot_entitlement": ()}
+        lot = _get_lot(self.name, cast(tuple[Lot, ...], facts["lots"]), self.section, size, tied)
+        left = size - _total(seats)  # the seats nobody has for certain
+        if len(lot.winners) != left:
+            raise StepError(
+                f"{self.name}: {left} of {size} seats are tied, but the lot on record gives "
+                f"{len(lot.winners)} to {sorted(lot.winners)}"
             )
-        return {"entitlement": seats}
+        drawn = {party: seats[party] + (party in lot.winners) for party in seats}
+        return {"entitlement": drawn, "lot_entitlement": (lot,)}
 
 
 @dataclass(frozen=True, kw_only=True)

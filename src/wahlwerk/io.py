@@ -17,7 +17,7 @@ from datetime import date
 from pathlib import Path
 
 from wahlwerk.errors import InputError
-from wahlwerk.model import Division, Hierarchy, Tally, TallyRow
+from wahlwerk.model import Division, Hierarchy, Lot, Tally, TallyRow
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -66,6 +66,8 @@ class Bundle:
         checksum of the published file.
     build : Mapping of str to object
         How the bundle was made: the maker and what it was made from.
+    lots : tuple of Lot
+        The draws that were held where the votes left a tie. Usually there are none.
     """
 
     body: str
@@ -78,6 +80,7 @@ class Bundle:
     hierarchies: Mapping[str, Hierarchy]
     source: Mapping[str, object] = field(default_factory=dict)
     build: Mapping[str, object] = field(default_factory=dict)
+    lots: tuple[Lot, ...] = ()
 
     def __post_init__(self) -> None:
         for row in self.tally.rows:
@@ -102,6 +105,26 @@ class Bundle:
                     f"hierarchy {hierarchy.name!r} lacks {len(missing)} counted units, "
                     f"the first is {missing[0]!r}"
                 )
+        self._check_lots()
+
+    def _check_lots(self) -> None:
+        """Refuse a lot that could never settle a tie of this vote, or two for one tie."""
+        parties = {party for party in self.options.values() if party is not None}
+        held: set[tuple[object, ...]] = set()
+        for lot in self.lots:
+            if lot.section not in self.sections:
+                raise InputError(f"a lot was drawn in the undeclared section {lot.section!r}")
+            if lot.unit is not None and not any(lot.unit in h for h in self.hierarchies.values()):
+                raise InputError(f"a lot was drawn in {lot.unit!r}, which no hierarchy lists")
+            known = parties if lot.unit is None else set(self.options)
+            strangers = sorted(lot.tied - known)
+            if strangers:
+                what = "parties" if lot.unit is None else "options"
+                raise InputError(f"a lot names {strangers}, which are no {what} of this vote")
+            tie = (lot.section, lot.unit, lot.seats_to_apportion, lot.tied)
+            if tie in held:
+                raise InputError(f"two lots are on record for the tie of {sorted(lot.tied)}")
+            held.add(tie)
 
 
 # ----------------------------------------------------------------------
@@ -142,6 +165,7 @@ def read_bundle(directory: str | Path) -> Bundle:
             },
             source=source,
             build=_table(declared, "build", where),
+            lots=_read_lots(declared, where),
         )
     except InputError as error:
         if str(error).startswith(str(root)):
@@ -184,6 +208,44 @@ def _table(declared: Mapping[str, object], name: str, where: Path) -> dict[str, 
     if not isinstance(value, dict):
         raise InputError(f"{where}: [{name}] must be a table, got {value!r}")
     return value
+
+
+LOT_FIELDS = ("section", "unit", "seats_to_apportion", "tied", "winners", "source")
+
+
+def _read_lots(declared: Mapping[str, object], where: Path) -> tuple[Lot, ...]:
+    """Every ``[[lots]]`` table of an election, checked field by field."""
+    tables = declared.get("lots", [])
+    if not isinstance(tables, list) or not all(isinstance(table, dict) for table in tables):
+        raise InputError(f"{where}: lots are written as [[lots]] tables, got {tables!r}")
+    lots = []
+    for number, table in enumerate(tables, start=1):
+        try:
+            unknown = sorted(set(table) - set(LOT_FIELDS))
+            if unknown:
+                raise InputError(f"unknown fields {unknown}, known are {list(LOT_FIELDS)}")
+            seats = table.get("seats_to_apportion")
+            if seats is not None and type(seats) is not int:
+                raise InputError(f"'seats_to_apportion' must be a whole number, got {seats!r}")
+            for name in ("tied", "winners"):
+                names = table.get(name)
+                if isinstance(names, list) and len(set(map(str, names))) != len(names):
+                    raise InputError(f"{name!r} names someone twice: {names}")
+            lots.append(
+                Lot(
+                    section=_text(table, "section", where),
+                    unit=_text(table, "unit", where) if "unit" in table else None,
+                    seats_to_apportion=seats,
+                    tied=frozenset(_texts(table, "tied", where)),
+                    winners=frozenset(_texts(table, "winners", where)),
+                    source=_text(table, "source", where) if "source" in table else None,
+                )
+            )
+        except InputError as error:
+            raise InputError(f"{where}, lot {number}: {error}") from error
+        if "source" not in table:
+            logger.warning("%s, lot %d: the record of the draw is not stated", where, number)
+    return tuple(lots)
 
 
 def _rows(path: Path, columns: tuple[str, ...]) -> list[tuple[int, list[str]]]:
@@ -263,6 +325,13 @@ def write_bundle(bundle: Bundle, directory: str | Path) -> None:
     for name, table in (("source", bundle.source), ("build", bundle.build)):
         if table:
             lines += ["", f"[{name}]", *(f"{key} = {_toml(value)}" for key, value in table.items())]
+    for lot in bundle.lots:
+        lines += ["", "[[lots]]"]
+        for name in LOT_FIELDS:
+            value = getattr(lot, name)
+            if value is not None:  # a field that does not apply is left out
+                shown = sorted(value) if isinstance(value, frozenset) else value
+                lines.append(f"{name} = {_toml(shown)}")
     (root / "election.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     _write_csv(
         root / "tally.csv",

@@ -46,6 +46,11 @@ themselves; the two lists were read on 2026-12-30.
   Zweitstimmen in the Land.
 - Sec. 58 (4): the list with the majority takes one seat first, and the seats left then
   go by the highest fractions of all lists, that list included.
+- Sec. 58 (3), (4): if the list with the majority is itself among those tied for the last
+  seats, the clause gives it its seat first, and the lot is drawn for the seats left.
+  The text can also be read so that the lot comes first.
+- Sec. 57 S. 3, Sec. 58 (3) S. 5: a tie is decided by the lot on record. Without one the
+  run stops ([lot](../concepts/lot.md)).
 - Sec. 58 (6): the chamber is raised one seat at a time until no Überhang is left. The
   Ausgleichsmandate are counted as the seats the chamber gains beyond its first size
   plus the first Überhang, and a size that would need more than twice the Überhang is
@@ -57,8 +62,6 @@ themselves; the two lists were read on 2026-12-30.
 - Sec. 58 (2) S. 2: the Zweitstimmen of voters whose Erststimme elected an
   Einzelbewerber, or a candidate of a party without a Landesliste, are not counted.
 - Sec. 58 (5) S. 4: a list with fewer names than seats.
-- Sec. 57 S. 3 and Sec. 58 (3) S. 5: a tie is decided by lot. The run stops on a tie;
-  recorded lots are not read yet.
 
 ## Elections it is tested against
 

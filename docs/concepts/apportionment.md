@@ -7,7 +7,7 @@ a number of seats in, seats per name out.
 
 - The seats given out add up to the seats to divide.
 - A method that ends in a tie returns the tied names. The step stops the run unless a
-  lot is on record; nothing is decided by the order of the names.
+  [lot](lot.md) is on record; nothing is decided by the order of the names.
 - No float is used.
 
 ## In the code
