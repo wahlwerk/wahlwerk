@@ -1,0 +1,222 @@
+"""Lists per unit, on invented counts: who divides what among which lists."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import replace
+from datetime import date
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from wahlwerk import calc
+from wahlwerk.engine import run_protocol
+from wahlwerk.errors import InputError, MissingFactError, StepError, UnresolvedTieError
+from wahlwerk.facts import Fact
+from wahlwerk.io import Bundle, read_bundle, write_bundle
+from wahlwerk.model import Counts, Hierarchy, ListsPerUnit, Tally, TallyRow, UnitResult
+from wahlwerk.rules import (
+    CHAMBER,
+    ENTITLEMENT,
+    HELD_PER_LIST,
+    HIERARCHIES,
+    LISTS,
+    MANDATES_UNIT,
+    ApplyThreshold,
+    ApportionToLists,
+    DeductUnitSeatsPerList,
+    SumCastVotes,
+    get_cast_fact,
+    get_counts_fact,
+    get_election_inputs,
+)
+from wahlwerk.trace import Trace
+
+VOTES = get_counts_fact("list", "district", "eligible party")
+ROWS = {
+    "north": {"red": 600, "blue": 300},
+    "south": {"red": 300, "blue": 100},
+    "west": {"red": 100, "blue": 100},
+}
+RED_PER_DISTRICT = (ListsPerUnit(level="district", parties=frozenset({"red"})),)
+TREE = Hierarchy(
+    "electoral",
+    {
+        "land": ("country", None),
+        **{name: ("district", "land") for name in ROWS},
+        **{f"{name}-{n}": ("seat", name) for name in ROWS for n in (1, 2, 3, 4)},
+    },
+)
+
+
+def share_out(
+    entitled: dict[str, int],
+    *,
+    rows: Mapping[str, Mapping[str, int]] = ROWS,
+    lists: tuple[ListsPerUnit, ...] = RED_PER_DISTRICT,
+    held: dict[str, dict[str | None, int]] | None = None,
+) -> object:
+    """Run the step on seats per party, with or without seats the lists hold already."""
+    step = ApportionToLists(
+        method=calc.compute_largest_remainder,
+        section="list",
+        level="district",
+        keeps_held=held is not None,
+    )
+    given: dict[Fact, object] = {
+        VOTES: Counts("list", "district", "eligible party", rows),
+        ENTITLEMENT: entitled,
+        LISTS: lists,
+    }
+    if held is not None:
+        given[HELD_PER_LIST] = held
+    return run_protocol([step], given).get_fact("entitlement_per_list")
+
+
+def test_a_party_divides_among_its_lists_and_another_has_one_list() -> None:
+    assert share_out({"red": 10, "blue": 5}) == {
+        "red": {"north": 6, "south": 3, "west": 1},
+        "blue": {None: 5},
+    }
+
+
+def test_a_list_that_would_lose_a_seat_is_taken_out_and_the_rest_divided_again() -> None:
+    # 13 seats alone would be 8, 4, 1; west holds 4, so 9 seats go to north and south
+    held: dict[str, dict[str | None, int]] = {"red": {"north": 6, "south": 3, "west": 4}}
+    assert share_out({"red": 13}, held=held) == {"red": {"north": 6, "south": 3, "west": 4}}
+    assert share_out({"red": 17}, held=held) == {"red": {"north": 9, "south": 4, "west": 4}}
+
+
+def test_a_party_cannot_have_fewer_seats_than_its_lists_hold() -> None:
+    with pytest.raises(StepError, match="its lists hold 13"):
+        share_out({"red": 12}, held={"red": {"north": 6, "south": 3, "west": 4}})
+    with pytest.raises(StepError, match="its lists hold 6"):
+        share_out({"blue": 5}, held={"blue": {None: 6}})
+
+
+def test_a_missing_record_and_a_tie_between_lists_stop_the_run() -> None:
+    with pytest.raises(StepError, match=r"write it under \[\[lists\]\]"):
+        share_out({"red": 10}, lists=())
+    with pytest.raises(UnresolvedTieError, match="north.*south"):
+        share_out({"red": 3}, rows={"north": {"red": 50}, "south": {"red": 50}})
+
+
+def deduct(owed: dict[str, dict[str | None, int]], won: list[tuple[str, str]]) -> Trace:
+    winners = tuple(UnitResult(unit, party, party, 1) for unit, party in won)
+    return run_protocol(
+        [DeductUnitSeatsPerList(level="district")],
+        {
+            Fact("entitlement_per_list", dict, "Seats."): owed,
+            MANDATES_UNIT: winners,
+            HIERARCHIES: {"electoral": TREE},
+        },
+    )
+
+
+def test_unit_seats_count_against_the_list_of_their_place_only() -> None:
+    trace = deduct(
+        {"red": {"north": 2, "south": 2}, "blue": {None: 4}},
+        [("north-1", "red"), ("north-2", "red"), ("north-3", "red"), ("south-1", "blue")],
+    )
+    # red has 3 of 4 seats in units and still overhang, because all three lie in the north
+    assert trace.get_fact("overhang") == {"red": 1}
+    assert trace.get_fact("seats_list") == {"red": 2, "blue": 3}
+    assert trace.get_fact("held_per_list") == {
+        "red": {"north": 3, "south": 2},
+        "blue": {None: 4},
+    }
+
+
+def test_a_unit_won_where_the_party_has_no_list_is_overhang() -> None:
+    trace = deduct({"red": {"north": 2}}, [("west-1", "red")])
+    assert trace.get_fact("overhang") == {"red": 1}
+    assert trace.get_fact("seats_list") == {"red": 2}
+
+
+@pytest.mark.parametrize(
+    ("counts_invalid", "number_unit_seats", "passed"),
+    [
+        (False, None, {"red", "green"}),
+        (True, None, {"red"}),
+        (True, 1, {"red", "grey"}),
+        (False, 2, {"red", "green"}),
+    ],
+)
+def test_what_the_share_is_taken_of_and_what_does_in_its_place(
+    counts_invalid: bool, number_unit_seats: int | None, passed: set[str]
+) -> None:
+    step = ApplyThreshold(
+        share=Fraction(5, 100),
+        section="list",
+        level="land",
+        counts_invalid=counts_invalid,
+        number_unit_seats=number_unit_seats,
+    )
+    counts = Counts("list", "land", "party", {"x": {"red": 94, "green": 5, "grey": 1}})
+    given: dict[Fact, object] = {get_counts_fact("list", "land", "party"): counts}
+    if counts_invalid:
+        given[get_cast_fact("list")] = 101
+    if number_unit_seats is not None:
+        given[MANDATES_UNIT] = (UnitResult("u", "grey", "grey", 1),)
+    kept = run_protocol([step], given).get_fact("list per land and eligible party")
+    assert isinstance(kept, Counts)
+    assert set(kept.compute_column_totals()) == passed
+
+
+def vote(*lists: ListsPerUnit, invalid: bool = True) -> Bundle:
+    rows = [TallyRow("north", "votes", "list", None, "red", 5)]
+    if invalid:
+        rows.append(TallyRow("north", "invalid", "list", None, None, 2))
+    return Bundle(
+        body="xx.parliament",
+        day=date(2026, 1, 1),
+        kinds=("votes", "invalid"),
+        sections=("list",),
+        channels=(),
+        tally=Tally(rows),
+        options={"red": "red"},
+        hierarchies={"electoral": TREE},
+        lists=lists,
+    )
+
+
+def test_votes_cast_are_the_valid_and_the_invalid_ones() -> None:
+    step = SumCastVotes(section="list")
+    tally = Fact("tally", Tally, "Counts.")
+    assert run_protocol([step], {tally: vote().tally}).get_fact("list cast") == 7
+    with pytest.raises(StepError, match="no count of kind 'invalid'"):
+        run_protocol([step], {tally: vote(invalid=False).tally})
+
+
+def test_lists_are_written_and_read_back(tmp_path: Path) -> None:
+    bundle = vote(replace(RED_PER_DISTRICT[0], source="a report"))
+    write_bundle(bundle, tmp_path)
+    assert read_bundle(tmp_path).lists == bundle.lists
+    with (tmp_path / "election.toml").open("a", encoding="utf-8") as file:
+        file.write('who = "red"\n')
+    with pytest.raises(InputError, match=r"unknown fields \['who'\]"):
+        read_bundle(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("lists", "message"),
+    [
+        ((ListsPerUnit(level="moon", parties=frozenset()),), "no hierarchy has this level"),
+        ((ListsPerUnit(level="district", parties=frozenset({"x"})),), "no parties of this vote"),
+        (RED_PER_DISTRICT * 2, "on record twice"),
+    ],
+)
+def test_lists_that_do_not_fit_the_vote_are_refused(
+    lists: tuple[ListsPerUnit, ...], message: str
+) -> None:
+    with pytest.raises(InputError, match=message):
+        vote(*lists)
+
+
+def test_a_law_gets_the_lists_only_if_it_asks_for_them() -> None:
+    bundle = vote(*RED_PER_DISTRICT)
+    assert LISTS not in get_election_inputs(bundle)
+    assert get_election_inputs(bundle, (LISTS,)) == {LISTS: RED_PER_DISTRICT}
+    with pytest.raises(MissingFactError, match="chamber"):
+        get_election_inputs(bundle, (CHAMBER,))

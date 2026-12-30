@@ -39,6 +39,8 @@ the code, in `systems/de/st/lwg.py`, has the same id.
 | [de.st.verf.2020.art47](de/st/verf.2020.art47.md) | Landtag of Sachsen-Anhalt, who forms a Fraktion and who joins | Built, the Fraktionen of the 8th Landtag reproduced. Text read on 2026-12-30. |
 | [de.st.verf.2020.art51](de/st/verf.2020.art51.md) | Landtag of Sachsen-Anhalt, a motion | Built, one vote reproduced. Text read on 2026-12-30. |
 | [de.st.verf.2020.art78](de/st/verf.2020.art78.md) | Landtag of Sachsen-Anhalt, a change of the Verfassung | Built, one vote reproduced. Text read on 2026-12-30. |
+| [de.be.lwahlg.2006](de/be/lwahlg.2006.md) | Abgeordnetenhaus von Berlin, 2006 to 2025 | Built, five elections reproduced down to the Bezirke. Text read on 2026-12-30 as of 2022; the versions for 2006 to 2016 not. |
+| [de.be.lwahlg.2025](de/be/lwahlg.2025.md) | Abgeordnetenhaus von Berlin, since 30 April 2025 | Built, one election reproduced. Text read on 2026-12-30; the size of the raised chamber is disputed. |
 | de.st.lwg.2016 | Landtag of Sachsen-Anhalt | Note in `.github-private/notes/laws/`, no code. |
 | de.mv.lwg.1994 | Landtag of Mecklenburg-Vorpommern | Note in `.github-private/notes/laws/`, text missing. |
 

@@ -1,4 +1,4 @@
-"""Phase ``count``: adding up the tally to the level where something is decided."""
+"""Phase ``count``: adding up the tally to where something is decided."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from typing import ClassVar, cast
 from wahlwerk.engine import Step
 from wahlwerk.errors import StepError
 from wahlwerk.facts import Fact
-from wahlwerk.model import VOTES, Counts, Hierarchy, Tally
-from wahlwerk.rules.election.facts import HIERARCHIES, OPTIONS, TALLY
+from wahlwerk.model import INVALID, VOTES, Counts, Hierarchy, Tally
+from wahlwerk.rules.election.facts import HIERARCHIES, OPTIONS, TALLY, get_cast_fact
 from wahlwerk.rules.shared import get_counts_fact
 
-__all__ = ["SumVotes"]
+__all__ = ["SumCastVotes", "SumVotes"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -82,3 +82,41 @@ class SumVotes(Step):
             raise StepError(f"{self.name}: the tally has no votes of the {self.section!r}")
         counts = Counts(self.section, self.level, self.by, rows)
         return {self.get_writes()[0].name: counts}
+
+
+@dataclass(frozen=True, kw_only=True)
+class SumCastVotes(Step):
+    """Add up all votes cast in ``section``, the invalid ones included.
+
+    Parameters
+    ----------
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If the tally does not count the invalid votes of the section.
+    """
+
+    section: str
+    phases: ClassVar[frozenset[str] | None] = frozenset({"count"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (TALLY,)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (get_cast_fact(self.section),)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        rows = [row for row in cast(Tally, facts["tally"]).rows if row.section == self.section]
+        for kind in (VOTES, INVALID):
+            if not any(row.kind == kind for row in rows):
+                raise StepError(
+                    f"{self.name}: the tally has no count of kind {kind!r} for the "
+                    f"{self.section!r}, so the votes cast are not known"
+                )
+        total = sum(row.count for row in rows if row.kind in (VOTES, INVALID))
+        return {self.get_writes()[0].name: total}

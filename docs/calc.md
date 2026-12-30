@@ -74,7 +74,7 @@ the `method` of its step.
 | Module | Functions |
 | --- | --- |
 | `calc.apportionment.divisors` | `compute_d_hondt`, `compute_sainte_lague`, `compute_modified_sainte_lague`, `compute_danish`, `compute_imperiali`, `compute_adams`, `compute_dean`, `compute_huntington_hill`, `compute_macau`, `compute_by_divisors` for divisors of your own |
-| `calc.apportionment.quotas` | `compute_largest_remainder`, `compute_majority_first`, `compute_whole_seats`; the quotas `compute_hare_quota`, `compute_droop_quota`, `compute_hagenbach_bischoff_quota`, `compute_imperiali_quota`, `compute_modified_imperiali_quota` |
+| `calc.apportionment.quotas` | `compute_largest_remainder`, `compute_majority_first`, `compute_whole_seats`, `compute_size_for_seats`; the quotas `compute_hare_quota`, `compute_droop_quota`, `compute_hagenbach_bischoff_quota`, `compute_imperiali_quota`, `compute_modified_imperiali_quota` |
 | `calc.apportionment.quota_method` | `compute_quota_method` |
 | `calc.apportionment.clauses` | `compute_with_minimum`, `compute_with_bonus` |
 | `calc.apportionment.claims` | `compute_contested_garment` |

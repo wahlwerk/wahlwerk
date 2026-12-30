@@ -13,10 +13,11 @@ once more for a larger chamber, until an overhang is balanced.
 
 ## In the code
 
-`wahlwerk.engine.Loop` and `Rounds`; the two loops of the laws on record are
-`RaiseByOverhang` and `RaiseUntilBalanced` in `wahlwerk.rules`.
+`wahlwerk.engine.Loop` and `Rounds`; the loops of the laws on record are
+`RaiseByOverhang`, `RaiseUntilBalanced` and `RaiseInProportion` in `wahlwerk.rules`.
 
 ## In Germany
 
 Sec. 35 (8) LWG LSA raises the chamber by twice the *Mehrsitze* and divides again.
 Sec. 58 (6) LKWG M-V raises it seat by seat until the *Überhang* is levelled.
+Sec. 19 (2) LWahlG of Berlin raises it once, to a size worked out from the *Zweitstimmen*.

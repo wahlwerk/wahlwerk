@@ -44,6 +44,7 @@ chamber -> caucuses -> motion -> division -> decision -> event
 | threshold and eligibility | Who takes part in the distribution of seats. | [threshold.md](threshold.md) |
 | apportionment | Turning counts into whole seats. | [apportionment.md](apportionment.md) |
 | index | A number that describes a result and decides nothing. | [index.md](index.md) |
+| list | Where the names come from that fill a party's seats, one list or one per unit. | [list.md](list.md) |
 | lot | A draw that settled a tie, as it was recorded. | [lot.md](lot.md) |
 | entitlement, overhang, levelling | What a party is owed, what it won beyond that, how a law balances it. | [entitlement.md](entitlement.md) |
 | mandate | One seat and how it was won. | [mandate.md](mandate.md) |

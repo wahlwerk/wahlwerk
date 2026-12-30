@@ -31,6 +31,7 @@ __all__ = [
     "DeductUnitSeats",
     "RaiseByOverhang",
     "RaiseChamberSize",
+    "RaiseInProportion",
     "RaiseUntilBalanced",
     "SetCaucusSizeFromAllVotes",
     "SetSeatsToApportion",
@@ -345,3 +346,58 @@ class RaiseUntilBalanced(Loop):
         if self.has_odd_size and self._seats(state) % 2 == 0:
             rounds.run({"size_chamber": cast(int, state["size_chamber"]) + 1})
             rounds.keep()
+
+
+@dataclass(frozen=True, kw_only=True)
+class RaiseInProportion(Loop):
+    """Where a party holds overhang, raise the chamber once to the size its seats ask for.
+
+    For every party with overhang the size is worked out at which all its seats, overhang
+    included, are what its votes are worth
+    (:func:`wahlwerk.calc.compute_size_for_seats`). The largest of these sizes is divided
+    among the parties, and the block runs once more. Seats that stand outside the
+    division come on top.
+
+    Parameters
+    ----------
+    block : tuple of Step
+        The steps that divide the seats of the raised chamber.
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units the votes are summed to, e.g. ``land``.
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    section: str
+    level: str
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_own_reads(self) -> tuple[Fact, ...]:
+        return (
+            get_counts_fact(self.section, self.level, "eligible party"),
+            SIZE_CHAMBER,
+            SEATS_TO_APPORTION,
+            ENTITLEMENT,
+            OVERHANG,
+        )
+
+    def get_own_writes(self) -> tuple[Fact, ...]:
+        return (SIZE_CHAMBER,)
+
+    def repeat(self, start: Mapping[str, object], rounds: Rounds) -> None:
+        overhang = cast(dict[str, int], start["overhang"])
+        if not overhang:
+            return
+        entitled = cast(dict[str, int], start["entitlement"])
+        votes = cast(Counts, start[self.get_own_reads()[0].name]).compute_column_totals()
+        total = count_seats(votes)
+        # the size each party with overhang asks for; the largest one covers them all
+        size = max(
+            calc.compute_size_for_seats(entitled[party] + more, votes[party], total)
+            for party, more in overhang.items()
+        )
+        outside = cast(int, start["size_chamber"]) - cast(int, start["seats_to_apportion"])
+        rounds.run({"size_chamber": size + outside})
+        rounds.keep()

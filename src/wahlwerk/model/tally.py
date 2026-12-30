@@ -7,11 +7,14 @@ from dataclasses import dataclass
 
 from wahlwerk.errors import InputError
 
-__all__ = ["Counts", "Tally", "TallyRow", "VOTES"]
+__all__ = ["Counts", "INVALID", "Tally", "TallyRow", "VOTES"]
 
 VOTES = "votes"
 """The kind of count that is cast for an option. Every other kind counts people or
 papers (those entitled to vote, those who voted, invalid votes) and has no option."""
+
+INVALID = "invalid"
+"""The kind of count for votes that were cast and are valid for no option."""
 
 
 @dataclass(frozen=True, slots=True)

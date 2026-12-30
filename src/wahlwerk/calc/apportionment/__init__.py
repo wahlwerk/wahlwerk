@@ -36,6 +36,7 @@ from wahlwerk.calc.apportionment.quotas import (
     compute_largest_remainder,
     compute_majority_first,
     compute_modified_imperiali_quota,
+    compute_size_for_seats,
     compute_whole_seats,
 )
 
@@ -63,6 +64,7 @@ __all__ = [
     "compute_outside_quota",
     "compute_quota_method",
     "compute_sainte_lague",
+    "compute_size_for_seats",
     "compute_whole_seats",
     "compute_with_bonus",
     "compute_with_minimum",

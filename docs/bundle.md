@@ -30,7 +30,21 @@ The folder follows the key of the body, `de.st.landtag`, and the day of the vote
 | `hierarchies` | The names of the hierarchies. Each has a file in `units/`. | yes |
 | `[source]` | `publisher`, `title`, `url`, `licence`, `retrieved`, `sha256`, and the attribution the publisher asks for. | no, a missing field is logged as a warning |
 | `[build]` | The maker and what the bundle was made from. | no |
+| `[[lists]]` | Which parties stood with a list per unit, one table per level (below). | no, but a law that divides seats among such lists stops without it |
 | `[[lots]]` | The lots that were drawn, one table each (below). | no, most votes have none |
+
+### Lists
+
+Where a party can stand with one list for the whole or with a list in each unit of a level, the
+record says who did the second ([list](concepts/list.md)). Every party that is not named had one
+list. `parties` is empty if all had one.
+
+```toml
+[[lists]]
+level = "district"
+parties = ["party-a", "party-c"]
+source = "Table of the admitted lists, page 6 of the final report"
+```
 
 ### Lots
 
@@ -89,9 +103,10 @@ and nothing reads or writes them.
 A missing file, other columns than the ones above, a count that is not a whole number,
 a kind, section or channel that `election.toml` does not declare, votes for an option
 that `options.csv` does not list, a counted unit that a hierarchy lacks, a unit whose
-parent is not listed, the same count twice, a lot that names an unknown section, unit,
-option or party, and two lots for one tie. The error is an `InputError` that
-names the file and, where there is one, the row.
+parent is not listed, the same count twice, lists at a level no hierarchy has or of an
+unknown party, a lot that names an unknown section, unit, option or party, and two lots
+for one tie. The error is an `InputError` that names the file and, where there is one, the
+row.
 
 ## Divisions: the votes of a chamber
 

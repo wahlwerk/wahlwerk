@@ -103,7 +103,8 @@ Imperiali the bibliography has `Gallagher.PoliticsElectoralSystems.2005`, which 
 
 ## In Germany
 
-Both laws on record use *Hare/Niemeyer* with a majority clause: a list with more
+All laws on record use *Hare/Niemeyer*. Those of Sachsen-Anhalt and
+Mecklenburg-Vorpommern add a majority clause, the one of Berlin does not: a list with more
 than half of the votes and not more than half of the seats takes one seat first, and
 the seats left then go by the highest fractions of all lists. No election on record
 tests the clause.

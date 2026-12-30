@@ -6,7 +6,9 @@ that does not pass keeps the unit seats it won, but gets no seat from the divisi
 ## Rules that always hold
 
 - The comparison is made in whole numbers. A party with exactly the share passes.
-- The share is taken of all valid votes for parties in that section.
+- The share is taken of the valid votes for parties in that section, or, where the law says
+  so, of all votes cast in it, the invalid ones included.
+- A law can let a number of unit seats do in place of the share.
 - If no party passes, the run stops.
 
 ## In the code
@@ -15,4 +17,6 @@ that does not pass keeps the unit seats it won, but gets no seat from the divisi
 
 ## In Germany
 
-Both laws on record ask for 5 % of the valid *Zweitstimmen* in the *Land*.
+All laws on record ask for 5 % of the *Zweitstimmen* in the *Land*. In Berlin these were the
+ones cast until 2025 and are the valid ones since, and one seat won in a *Wahlkreis* does in
+their place. In 2026 no party stood between the two ways of counting.

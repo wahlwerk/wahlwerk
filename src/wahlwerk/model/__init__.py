@@ -1,4 +1,4 @@
-"""The records: tally, units, lots, chamber, events and divisions.
+"""The records: tally, units, lists, lots, chamber, events and divisions.
 
 These classes know no country. Which kinds of count, sections and levels exist is said
 by the data, and checked against what the data declares.
@@ -24,10 +24,14 @@ from wahlwerk.model.events import (
     ReserveList,
     Succession,
 )
+from wahlwerk.model.lists import (
+    ListsPerUnit,
+)
 from wahlwerk.model.lots import (
     Lot,
 )
 from wahlwerk.model.tally import (
+    INVALID,
     VOTES,
     Counts,
     Tally,
@@ -49,6 +53,8 @@ __all__ = [
     "Departure",
     "Division",
     "Hierarchy",
+    "INVALID",
+    "ListsPerUnit",
     "Lot",
     "Mandate",
     "NextChamberMeets",

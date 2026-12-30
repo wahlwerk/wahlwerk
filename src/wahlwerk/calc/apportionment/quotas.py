@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from fractions import Fraction
+from math import ceil
 from operator import index
 from typing import overload
 
@@ -26,6 +27,7 @@ __all__ = [
     "compute_largest_remainder",
     "compute_majority_first",
     "compute_modified_imperiali_quota",
+    "compute_size_for_seats",
     "compute_whole_seats",
 ]
 
@@ -247,3 +249,19 @@ def compute_whole_seats(part: Number, total: Number, seats: int) -> int:
     if total <= 0:
         raise ValueError("compute_whole_seats needs a positive total")
     return int(get_exact(part) * index(seats) / get_exact(total))
+
+
+def compute_size_for_seats(seats: int, part: Number, total: Number) -> int:
+    """The size at which ``seats`` are what a part of the votes is worth.
+
+    It is ``seats * total / part``, rounded to the nearest whole number. Exactly one half
+    is rounded down.
+
+    >>> compute_size_for_seats(53, 424054, 1188714)
+    149
+    >>> compute_size_for_seats(1, 2, 5)
+    2
+    """
+    if part <= 0 or total <= 0:
+        raise ValueError("compute_size_for_seats needs a positive part and a positive total")
+    return ceil(index(seats) * get_exact(total) / get_exact(part) - Fraction(1, 2))

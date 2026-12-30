@@ -18,5 +18,4 @@ top of `wahlwerk.rules.election`: frame, count, qualify, allocate, form. The tes
 
 ## In Germany
 
-Nothing here is specific to a country. Both Landtag laws on record use all five
-phases.
+Nothing here is specific to a country. The election laws on record use all five phases.

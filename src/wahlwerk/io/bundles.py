@@ -3,24 +3,12 @@
 from __future__ import annotations
 
 import logging
-import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 from wahlwerk.errors import InputError
-from wahlwerk.model import (
-    Hierarchy,
-    Lot,
-    Tally,
-    TallyRow,
-)
-
-if sys.version_info >= (3, 11):
-    pass
-else:  # Python 3.10 has no TOML reader of its own
-    pass
 from wahlwerk.io.files import (
     SCHEMA,
     SOURCE_FIELDS,
@@ -33,9 +21,17 @@ from wahlwerk.io.files import (
     read_toml,
     write_csv,
 )
+from wahlwerk.model import (
+    Hierarchy,
+    ListsPerUnit,
+    Lot,
+    Tally,
+    TallyRow,
+)
 
 __all__ = [
     "Bundle",
+    "LIST_FIELDS",
     "LOT_FIELDS",
     "OPTION_COLUMNS",
     "TALLY_COLUMNS",
@@ -79,6 +75,9 @@ class Bundle:
         How the bundle was made: the maker and what it was made from.
     lots : tuple of Lot
         The draws that were held where the votes left a tie. Usually there are none.
+    lists : tuple of ListsPerUnit
+        Per level at which parties could stand with a list per unit, who did. Empty where
+        the vote knows no such lists, or the record does not say who had them.
     """
 
     body: str
@@ -92,6 +91,7 @@ class Bundle:
     source: Mapping[str, object] = field(default_factory=dict)
     build: Mapping[str, object] = field(default_factory=dict)
     lots: tuple[Lot, ...] = ()
+    lists: tuple[ListsPerUnit, ...] = ()
 
     def __post_init__(self) -> None:
         for row in self.tally.rows:
@@ -117,6 +117,27 @@ class Bundle:
                     f"the first is {missing[0]!r}"
                 )
         self._check_lots()
+        self._check_lists()
+
+    def _check_lists(self) -> None:
+        """Refuse lists at a level no hierarchy has, of an unknown party, or named twice."""
+        parties = {party for party in self.options.values() if party is not None}
+        levels = {
+            level for hierarchy in self.hierarchies.values() for level in hierarchy.get_levels()
+        }
+        seen: set[str] = set()
+        for lists in self.lists:
+            if lists.level not in levels:
+                raise InputError(f"lists per {lists.level!r}: no hierarchy has this level")
+            if lists.level in seen:
+                raise InputError(f"the lists per {lists.level!r} are on record twice")
+            seen.add(lists.level)
+            strangers = sorted(lists.parties - parties)
+            if strangers:
+                raise InputError(
+                    f"the lists per {lists.level!r} name {strangers}, which are no parties of "
+                    f"this vote"
+                )
 
     def _check_lots(self) -> None:
         """Refuse a lot that could never settle a tie of this vote, or two for one tie."""
@@ -174,6 +195,7 @@ def read_bundle(directory: str | Path) -> Bundle:
             source=source,
             build=get_table(declared, "build", where),
             lots=_read_lots(declared, where),
+            lists=_read_lists(declared, where),
         )
     except InputError as error:
         if str(error).startswith(str(root)):
@@ -217,6 +239,33 @@ def _read_lots(declared: Mapping[str, object], where: Path) -> tuple[Lot, ...]:
         if "source" not in table:
             logger.warning("%s, lot %d: the record of the draw is not stated", where, number)
     return tuple(lots)
+
+
+LIST_FIELDS = ("level", "parties", "source")
+
+
+def _read_lists(declared: Mapping[str, object], where: Path) -> tuple[ListsPerUnit, ...]:
+    """Every ``[[lists]]`` table of an election, checked field by field."""
+    tables = declared.get("lists", [])
+    if not isinstance(tables, list) or not all(isinstance(table, dict) for table in tables):
+        raise InputError(f"{where}: lists are written as [[lists]] tables, got {tables!r}")
+    lists = []
+    for number, table in enumerate(tables, start=1):
+        unknown = sorted(set(table) - set(LIST_FIELDS))
+        if unknown:
+            raise InputError(
+                f"{where}, lists {number}: unknown fields {unknown}, known are {list(LIST_FIELDS)}"
+            )
+        lists.append(
+            ListsPerUnit(
+                level=get_text(table, "level", where),
+                parties=frozenset(get_texts(table, "parties", where)),
+                source=get_text(table, "source", where) if "source" in table else None,
+            )
+        )
+        if "source" not in table:
+            logger.warning("%s, lists %d: where this is published is not stated", where, number)
+    return tuple(lists)
 
 
 def _read_tally(path: Path) -> Tally:
@@ -281,10 +330,14 @@ def write_bundle(bundle: Bundle, directory: str | Path) -> None:
                 f"[{name}]",
                 *(f"{key} = {format_toml(value)}" for key, value in table.items()),
             ]
-    for lot in bundle.lots:
-        lines += ["", "[[lots]]"]
-        for name in LOT_FIELDS:
-            value = getattr(lot, name)
+    records: list[tuple[str, tuple[str, ...], object]] = [
+        *(("lists", LIST_FIELDS, lists) for lists in bundle.lists),
+        *(("lots", LOT_FIELDS, lot) for lot in bundle.lots),
+    ]
+    for table_name, names, record in records:
+        lines += ["", f"[[{table_name}]]"]
+        for name in names:
+            value = getattr(record, name)
             if value is not None:  # a field that does not apply is left out
                 shown = sorted(value) if isinstance(value, frozenset) else value
                 lines.append(f"{name} = {format_toml(shown)}")
