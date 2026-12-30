@@ -29,7 +29,7 @@ is kept by interregnum. Ties are reported by most of the libraries.
 | Polls and the chance of a majority | coalitions | Not planned. |
 | A user interface | BAZI, proporz (`run_app`), voting | Planned: the engine in the browser, on the website. |
 | A release on PyPI, CRAN or opam | All but BAZI, voting and *One Vote, Several Parliaments* | Installs from its source, no release yet. |
-| More countries | interregnum has tutorials for several, votelib tests for several | One country so far. |
+| More countries | interregnum has tutorials for several, votelib tests for five | One country so far. |
 
 ## Connectors
 
