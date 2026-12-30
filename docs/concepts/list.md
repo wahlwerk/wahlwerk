@@ -11,6 +11,8 @@ each region or district.
 - Seats won in a unit count against the list of the place they lie in. With a list per unit a
   party can therefore win more seats than one list is owed and still fill seats from another.
   It then has [overhang](entitlement.md) where a single list would have none.
+- When a chamber is raised, a party can gain seats, and the law says which of its lists get
+  them. Three ways are on record. They can differ by a seat in one place.
 - Who stood with a list per unit is a record, because the counts do not show it. A law that
   needs it stops when the record is missing.
 
@@ -21,8 +23,18 @@ each region or district.
 and `wahlwerk.rules.DeductUnitSeatsPerList`. A law that uses them names the fact `LISTS` among
 its inputs, and `get_election_inputs(bundle, law.inputs)` hands it over.
 
+In a raised chamber one of three steps divides the seats among the lists:
+
+| Step | What a list keeps | How the rest is divided |
+| --- | --- | --- |
+| `ApportionToLists(keeps_held=True)` | all it holds | by the votes of the lists that would not lose a seat |
+| `RaiseListsFromUnitSeats` | its unit seats | by the votes of all lists, with the unit seats as the least quota |
+| `RaiseListsByVotesLeft` | all it holds | only the gained seats, by the votes left after the unit seats |
+
 ## In Germany
 
 In Berlin a party chooses between one *Landesliste* and *Bezirkslisten*. In 2026 the CDU, the
-SPD and Die Linke chose *Bezirkslisten*. Mecklenburg-Vorpommern and Sachsen-Anhalt know the
+SPD and Die Linke chose *Bezirkslisten*. In a
+raised chamber the law of 1990 used the second way of the table, that of 1995 to 2001 the third,
+and that since 2006 the first. Mecklenburg-Vorpommern and Sachsen-Anhalt know the
 *Landesliste* only.

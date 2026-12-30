@@ -1,10 +1,15 @@
-"""Golden tests: six elections to the Abgeordnetenhaus von Berlin, run under the law in
+"""Golden tests: ten elections to the Abgeordnetenhaus von Berlin, run under the law in
 force on election day, must equal the published seats exactly.
 
 The seats per party, the Überhangmandate and the Ausgleichsmandate are compared for all of
-them. The final reports from 2006 to 2023 also print, for every party with Bezirkslisten,
-the seats of each Bezirk (Tab. 4.3 and 4.6). They are typed in here in the order of the
-Bezirke, 1 (Mitte) to 12 (Reinickendorf).
+them. The final reports from 1990 to 2023 also print, for every party with Bezirkslisten,
+the seats of each Bezirk. They are typed in here in the order of the Bezirke: 1 (Mitte) to
+23 (Hellersdorf) until 1999, 1 (Mitte) to 12 (Reinickendorf) since 2001.
+
+Two elections need a word. The file of 1990 has no Erststimmen, so the winners of the
+Wahlkreise are typed in from the report, and the two steps that would find them are left
+out. In 2001 the seats of the CDU per Bezirk are those the Verfassungsgerichtshof set in 2003,
+not those of the report.
 """
 
 from __future__ import annotations
@@ -16,9 +21,12 @@ from typing import cast
 
 import pytest
 
+from wahlwerk.engine import Phase, run_protocol
+from wahlwerk.facts import Fact
 from wahlwerk.io import get_folder, read_bundle
-from wahlwerk.model import Chamber
-from wahlwerk.rules import ELECTION, get_election_inputs
+from wahlwerk.law import Law
+from wahlwerk.model import Chamber, UnitResult
+from wahlwerk.rules import ELECTION, MANDATES_UNIT, get_election_inputs
 from wahlwerk.systems.de import LAWS
 from wahlwerk.trace import Trace
 
@@ -38,9 +46,94 @@ class Published:
     levelling: dict[str, int]
     first: Lists  # Grundmandate per Bezirk, Tab. 4.3; empty where not at hand
     final: Lists  # all seats per Bezirk, Tab. 4.3, 4.6 and 4.7
+    number_units: int = 78  # Wahlkreise
 
+
+# Tab. 3.5.1 of the report on 1990: the Wahlkreise each party won, per Bezirk. The PDS had one
+# Landesliste, so it has no row there. Its twelve are the Wahlkreise that are left.
+WON_1990: Lists = {
+    "cdu": (0, 2, 5, 0, 0, 3, 5, 8, 5, 4, 5, 7, 7, 10, 0, 0, 0, 0, 0, 9, 1, 0, 0),
+    "spd": (1, 0, 0, 6, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 2, 4, 0, 2, 3, 3),
+    "pds": (2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 4, 2, 1),
+}
 
 PUBLISHED = {
+    # Tab. 3.5.1 and 3.5.2
+    date(1990, 12, 2): Published(
+        law="de.be.lwahlg.1990",
+        seats={
+            "cdu": 101,
+            "spd": 76,
+            "pds": 23,
+            "fdp": 18,
+            "gruene-al": 12,
+            "buendnis-90-gruene": 11,
+        },
+        overhang={"spd": 13, "cdu": 4},
+        levelling={"cdu": 13, "pds": 4, "gruene-al": 2, "buendnis-90-gruene": 2, "fdp": 3},
+        first={
+            "spd": (1, 1, 3, 3, 2, 2, 4, 5, 3, 2, 3, 4, 3, 5, 2, 3, 3, 1, 2, 5, 2, 2, 2),
+            "cdu": (1, 2, 4, 2, 2, 2, 5, 7, 5, 4, 4, 7, 7, 10, 2, 2, 2, 1, 2, 9, 2, 1, 1),
+            "fdp": (0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 2, 1, 0, 0),
+        },
+        final={
+            "spd": (1, 1, 3, 6, 3, 2, 4, 5, 3, 2, 3, 4, 3, 5, 4, 4, 4, 2, 4, 5, 2, 3, 3),
+            "cdu": (1, 2, 5, 2, 2, 3, 6, 8, 6, 4, 5, 8, 9, 12, 2, 2, 3, 1, 2, 11, 3, 2, 2),
+            "fdp": (0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 0, 1, 2, 1, 0, 0),
+        },
+        number_units=120,
+    ),
+    # Tab. 1.8.1 to 1.8.4
+    date(1995, 10, 22): Published(
+        law="de.be.lwahlg.1995",
+        seats={"cdu": 87, "spd": 55, "pds": 34, "gruene": 30},
+        overhang={"cdu": 3, "pds": 9},
+        levelling={"cdu": 21, "spd": 15, "gruene": 8},
+        first={
+            "cdu": (1, 2, 2, 1, 1, 1, 4, 5, 4, 3, 3, 5, 6, 7, 1, 2, 2, 1, 1, 7, 2, 1, 1),
+            "spd": (1, 1, 2, 1, 1, 1, 2, 3, 2, 1, 2, 3, 3, 4, 1, 1, 2, 1, 1, 4, 1, 1, 1),
+        },
+        final={
+            "cdu": (1, 2, 3, 2, 2, 2, 5, 7, 5, 4, 4, 7, 8, 9, 2, 2, 3, 1, 2, 10, 2, 2, 2),
+            "spd": (1, 1, 3, 2, 1, 2, 3, 4, 3, 2, 2, 4, 4, 5, 2, 2, 2, 1, 2, 5, 2, 1, 1),
+        },
+        number_units=90,
+    ),
+    # Tab. 4.2 to 4.6
+    date(1999, 10, 10): Published(
+        law="de.be.lwahlg.1999",
+        seats={"cdu": 76, "spd": 42, "pds": 33, "gruene": 18},
+        overhang={"cdu": 4, "pds": 8},
+        levelling={"cdu": 13, "spd": 10, "gruene": 4},
+        first={
+            "cdu": (1, 1, 2, 1, 1, 1, 3, 5, 3, 3, 2, 5, 5, 6, 2, 2, 2, 1, 2, 7, 2, 1, 1),
+            "spd": (0, 1, 1, 1, 1, 1, 2, 3, 2, 1, 1, 2, 2, 3, 1, 1, 1, 1, 1, 3, 1, 1, 1),
+            "pds": (1, 0, 0, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 3, 1, 2, 1, 3, 2, 2),
+        },
+        final={
+            "cdu": (1, 2, 3, 1, 1, 1, 5, 6, 4, 4, 3, 6, 7, 8, 2, 2, 2, 1, 2, 9, 2, 2, 2),
+            "spd": (1, 1, 2, 1, 1, 1, 3, 3, 2, 1, 2, 3, 3, 4, 1, 2, 2, 1, 1, 4, 1, 1, 1),
+            "pds": (2, 0, 0, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 3, 3, 4, 1, 3, 1, 4, 3, 2),
+        },
+    ),
+    # Tab. 4.2 to 4.6. The report gives the CDU (2, 1, 2, 4, 3, 5, 5, 4, 1, 1, 1, 6). VerfGH
+    # 175/01 of 21 March 2003 moved one seat from Tempelhof-Schöneberg to Treptow-Köpenick.
+    date(2001, 10, 21): Published(
+        law="de.be.lwahlg.1999",
+        seats={"spd": 44, "cdu": 35, "pds": 33, "fdp": 15, "gruene": 14},
+        overhang={"cdu": 2, "spd": 3, "pds": 1},
+        levelling={"cdu": 1, "pds": 1, "gruene": 2, "fdp": 1},
+        first={
+            "cdu": (2, 1, 2, 4, 3, 4, 4, 4, 2, 1, 1, 4),
+            "spd": (3, 2, 4, 5, 3, 4, 5, 4, 3, 2, 2, 4),
+            "fdp": (1, 0, 1, 2, 1, 2, 2, 1, 1, 1, 0, 2),
+        },
+        final={
+            "cdu": (2, 1, 2, 4, 3, 5, 4, 4, 2, 1, 1, 6),
+            "spd": (5, 2, 4, 5, 4, 4, 5, 4, 3, 2, 2, 4),
+            "fdp": (1, 0, 1, 2, 1, 3, 2, 1, 1, 1, 0, 2),
+        },
+    ),
     date(2006, 9, 17): Published(
         law="de.be.lwahlg.2006",
         seats={"spd": 53, "cdu": 37, "gruene": 23, "linkspartei-pds": 23, "fdp": 13},
@@ -141,7 +234,29 @@ def trace(day: date) -> Trace:
     assert path.is_dir(), f"the archive is missing: {path} (clone wahlwerk-data beside wahlwerk)"
     law = LAWS.get_in_force(BODY, day, matter=ELECTION)
     assert law.id == PUBLISHED[day].law
-    return law.run(get_election_inputs(read_bundle(path), law.inputs))
+    given = get_election_inputs(read_bundle(path), law.inputs)
+    return run_with_winners(law, given, WON_1990) if day.year == 1990 else law.run(given)
+
+
+def run_with_winners(law: Law, given: dict[Fact, object], won: Lists) -> Trace:
+    """Run a law with the winners of the Wahlkreise as typed in, not from Erststimmen.
+
+    Within a Bezirk the winners stand in the order of the parties. Which Wahlkreis it was
+    changes nothing in the seats.
+    """
+    winners = []
+    for number in range(1, 24):
+        units = [party for party, wins in won.items() for _ in range(wins[number - 1])]
+        winners += [
+            UnitResult(f"de.be.bez.{number:02d}.wk.{place:03d}", party, party, 1)
+            for place, party in enumerate(units, start=1)
+        ]
+    protocol = []
+    for phase in law.protocol:
+        assert isinstance(phase, Phase)
+        steps = tuple(s for s in phase.steps if getattr(s, "section", None) != "erststimme")
+        protocol.append(Phase(phase.name, steps))
+    return run_protocol(protocol, {**given, MANDATES_UNIT: tuple(winners)})
 
 
 def get_values(trace: Trace, fact: str) -> list[dict[str, int]]:
@@ -153,7 +268,7 @@ def test_the_seats_per_party_equal_the_published_result(day: date, trace: Trace)
     chamber = trace.get_fact("chamber")
     assert isinstance(chamber, Chamber)
     assert chamber.get_seats_by_party() == PUBLISHED[day].seats
-    assert sum(1 for mandate in chamber.mandates if mandate.won_in) == 78
+    assert sum(1 for mandate in chamber.mandates if mandate.won_in) == PUBLISHED[day].number_units
 
 
 def test_overhang_and_levelling_equal_the_published_result(day: date, trace: Trace) -> None:
@@ -178,7 +293,7 @@ def test_the_seats_per_district_equal_the_published_result(day: date, trace: Tra
         _, value = trace.get_history(fact)[position]
         lists = cast("dict[str, dict[str | None, int]]", value)
         ours = {
-            party: tuple(seats[f"de.be.bez.{number:02d}"] for number in range(1, 13))
+            party: tuple(seats[unit] for unit in sorted(unit for unit in seats if unit))
             for party, seats in lists.items()
             if None not in seats
         }

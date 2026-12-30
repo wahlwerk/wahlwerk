@@ -46,6 +46,7 @@ from wahlwerk.rules.election import (
     SIZE_MINIMUM,
     TALLY,
     ApplyThreshold,
+    ApplyThresholdPerPart,
     ApportionSeats,
     ApportionToLists,
     DeductUnitSeats,
@@ -55,13 +56,17 @@ from wahlwerk.rules.election import (
     RaiseByOverhang,
     RaiseChamberSize,
     RaiseInProportion,
+    RaiseListsByVotesLeft,
+    RaiseListsFromUnitSeats,
     RaiseUntilBalanced,
     SetCaucusSizeFromAllVotes,
     SetChamberSize,
     SetSeatsToApportion,
     SumCastVotes,
+    SumCastVotesPerUnit,
     SumVotes,
     get_cast_fact,
+    get_cast_per_unit_fact,
     get_election_inputs,
 )
 from wahlwerk.rules.membership import (
@@ -94,6 +99,7 @@ from wahlwerk.rules.shared import (
 
 __all__ = [
     "ApplyThreshold",
+    "ApplyThresholdPerPart",
     "ApportionSeats",
     "ApportionToLists",
     "BASES",
@@ -117,6 +123,8 @@ __all__ = [
     "DecideEndOfTerm",
     "DeductUnitSeats",
     "DeductUnitSeatsPerList",
+    "RaiseListsByVotesLeft",
+    "RaiseListsFromUnitSeats",
     "ELECTION",
     "ELECTION_INPUTS",
     "ENTITLEMENT",
@@ -157,6 +165,7 @@ __all__ = [
     "SetChamberSize",
     "SetSeatsToApportion",
     "SumCastVotes",
+    "SumCastVotesPerUnit",
     "SumVotes",
     "TALLY",
     "TERM_MATTER",
@@ -165,6 +174,7 @@ __all__ = [
     "VacateSeat",
     "compute_decision",
     "get_cast_fact",
+    "get_cast_per_unit_fact",
     "get_counts_fact",
     "get_election_inputs",
 ]

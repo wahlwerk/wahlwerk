@@ -5,7 +5,7 @@ Each Land has a folder with its own laws and its own ``LAWS``. Here they stand t
 
 from wahlwerk.law import LawRegistry
 from wahlwerk.systems.de import be, mv, st
-from wahlwerk.systems.de.be import LWAHLG_2006, LWAHLG_2025
+from wahlwerk.systems.de.be import LWAHLG_1990, LWAHLG_1995, LWAHLG_1999, LWAHLG_2006, LWAHLG_2025
 from wahlwerk.systems.de.mv import LKWG_2011
 from wahlwerk.systems.de.parties import PARTY_COLORS
 from wahlwerk.systems.de.st import (
@@ -23,6 +23,9 @@ from wahlwerk.systems.de.st import (
 __all__ = [
     "LAWS",
     "LKWG_2011",
+    "LWAHLG_1990",
+    "LWAHLG_1995",
+    "LWAHLG_1999",
     "LWAHLG_2006",
     "LWAHLG_2025",
     "LWG_2021",

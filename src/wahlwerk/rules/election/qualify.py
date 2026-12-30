@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import ClassVar, cast
@@ -13,10 +13,16 @@ from wahlwerk.engine import Step
 from wahlwerk.errors import StepError
 from wahlwerk.facts import Fact
 from wahlwerk.model import Counts, Lot, UnitResult
-from wahlwerk.rules.election.facts import LOTS, OPTIONS, get_cast_fact, get_lot
+from wahlwerk.rules.election.facts import (
+    LOTS,
+    OPTIONS,
+    get_cast_fact,
+    get_cast_per_unit_fact,
+    get_lot,
+)
 from wahlwerk.rules.shared import MANDATES_UNIT, get_counts_fact
 
-__all__ = ["ApplyThreshold", "ElectOnePerUnit"]
+__all__ = ["ApplyThreshold", "ApplyThresholdPerPart", "ElectOnePerUnit"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -121,11 +127,77 @@ class ApplyThreshold(Step):
             winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
             won = Counter(winner.party for winner in winners)
             passed |= {party for party in votes if won[party] >= self.number_unit_seats}
-        if not passed:
-            raise StepError(f"{self.name}: no party reaches {self.share} of the votes")
-        rows = {
-            unit: {party: count for party, count in row.items() if party in passed}
-            for unit, row in counts.rows.items()
+        return {self.get_writes()[0].name: _keep(self, counts, passed, self.share)}
+
+
+@dataclass(frozen=True, kw_only=True)
+class ApplyThresholdPerPart(Step):
+    """Keep the parties with at least ``share`` of the votes cast in one part of the area.
+
+    One part is enough, and the party then takes part with its votes everywhere. The share is
+    taken of all votes cast in the part, invalid ones included. A party with enough unit
+    seats, wherever they lie, takes part as well.
+
+    Parameters
+    ----------
+    share : Fraction
+        The share of the votes a party needs, e.g. ``Fraction(5, 100)``.
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units the votes are summed to for the division of the seats.
+    part : str
+        The level of the parts the share is reached in.
+    number_unit_seats : int
+        The unit seats that do in place of the share.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If no party takes part.
+    """
+
+    share: Fraction
+    section: str
+    level: str
+    part: str
+    number_unit_seats: int
+    phases: ClassVar[frozenset[str] | None] = frozenset({"qualify"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (
+            get_counts_fact(self.section, self.level, "party"),
+            get_counts_fact(self.section, self.part, "party"),
+            get_cast_per_unit_fact(self.section, self.part),
+            MANDATES_UNIT,
+        )
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (get_counts_fact(self.section, self.level, "eligible party"),)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        counts, per_part = (cast(Counts, facts[fact.name]) for fact in self.get_reads()[:2])
+        cast_votes = cast(dict[str, int], facts[self.get_reads()[2].name])
+        winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+        won = Counter(winner.party for winner in winners)
+        passed = {
+            party
+            for party in counts.compute_column_totals()
+            if won[party] >= self.number_unit_seats
         }
-        kept = Counts(self.section, self.level, "eligible party", rows)
-        return {self.get_writes()[0].name: kept}
+        for part, votes in per_part.rows.items():
+            passed |= set(calc.compute_passing_share(votes, self.share, total=cast_votes[part]))
+        return {self.get_writes()[0].name: _keep(self, counts, passed, self.share)}
+
+
+def _keep(step: Step, counts: Counts, passed: Set[str], share: Fraction) -> Counts:
+    """The counts of the parties that take part, under the name the next steps read."""
+    if not passed:
+        raise StepError(f"{step.name}: no party reaches {share} of the votes")
+    rows = {
+        unit: {party: count for party, count in row.items() if party in passed}
+        for unit, row in counts.rows.items()
+    }
+    return Counts(counts.section, counts.level, "eligible party", rows)

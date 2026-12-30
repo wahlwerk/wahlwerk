@@ -7,8 +7,10 @@ party can hold overhang in one place and have list seats in another.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import ClassVar, cast
 
 from wahlwerk.engine import Step
@@ -28,7 +30,13 @@ from wahlwerk.rules.election.facts import (
 )
 from wahlwerk.rules.shared import MANDATES_UNIT, get_counts_fact
 
-__all__ = ["ApportionToLists", "DeductUnitSeatsPerList", "SeatsPerList"]
+__all__ = [
+    "ApportionToLists",
+    "DeductUnitSeatsPerList",
+    "RaiseListsByVotesLeft",
+    "RaiseListsFromUnitSeats",
+    "SeatsPerList",
+]
 
 SeatsPerList = dict[str, dict[str | None, int]]
 """Party, then the unit of its list, then seats. The unit of a list for the whole is None."""
@@ -189,3 +197,177 @@ class DeductUnitSeatsPerList(Step):
             "seats_list": {party: sum(lists.values()) for party, lists in filled.items()},
             "overhang": {party: seats for party, seats in overhang.items() if seats},
         }
+
+
+@dataclass(frozen=True, kw_only=True)
+class _RaiseLists(Step):
+    """What the ways of raising the lists of a party have in common.
+
+    A party that got no more seats than its lists hold keeps them as they are. A party with
+    one list for the whole gives it all its seats.
+    """
+
+    section: str
+    level: str
+    hierarchy: str = "electoral"
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        votes = get_counts_fact(self.section, self.level, "eligible party")
+        return (votes, ENTITLEMENT, HELD_PER_LIST, MANDATES_UNIT, HIERARCHIES)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (ENTITLEMENT_PER_LIST,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        counts = cast(Counts, facts[self.get_reads()[0].name])
+        entitled = cast(dict[str, int], facts["entitlement"])
+        held = cast(SeatsPerList, facts["held_per_list"])
+        winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+        tree = cast(dict[str, Hierarchy], facts["hierarchies"])[self.hierarchy]
+        seats: SeatsPerList = {}
+        for party, number in entitled.items():
+            holds = held[party]
+            more = number - sum(holds.values())
+            if more < 0:
+                raise StepError(
+                    f"{self.name}: {party!r} has {number} seats, and its lists hold "
+                    f"{sum(holds.values())}"
+                )
+            if more == 0:
+                seats[party] = dict(holds)
+            elif None in holds:
+                seats[party] = {None: number}
+            else:
+                votes = {unit: row[party] for unit, row in counts.rows.items() if party in row}
+                won = dict.fromkeys(votes, 0)
+                for winner in winners:
+                    if winner.party == party:
+                        place = tree.get_ancestor(winner.unit, self.level)
+                        if place not in won:
+                            raise StepError(
+                                f"{self.name}: {party!r} won {winner.unit!r}, where it has no list"
+                            )
+                        won[place] += 1
+                own = {str(unit): seat for unit, seat in holds.items()}
+                seats[party] = dict(self._raise(party, votes, number, own, won).items())
+        return {"entitlement_per_list": seats}
+
+    @abstractmethod
+    def _raise(
+        self,
+        party: str,
+        votes: Mapping[str, int],
+        number: int,
+        held: Mapping[str, int],
+        won: Mapping[str, int],
+    ) -> dict[str, int]:
+        """The seats of a party that got more than its lists hold, per list."""
+
+    def _give_by_fraction(
+        self, party: str, seats: dict[str, int], fractions: Mapping[str, Fraction], left: int
+    ) -> dict[str, int]:
+        """One seat more for each of the ``left`` lists with the largest fractions."""
+        if left < 0 or left > len(fractions):
+            raise StepError(f"{self.name}: {left} seats of {party!r} cannot be given by fractions")
+        order = sorted(fractions, key=lambda unit: fractions[unit], reverse=True)
+        if 0 < left < len(order) and fractions[order[left - 1]] == fractions[order[left]]:
+            tied = sorted(unit for unit in order if fractions[unit] == fractions[order[left]])
+            raise UnresolvedTieError(
+                f"{self.name}: the lists of {party!r} in {tied} have the same claim to its last "
+                f"seats; a lot between lists cannot be recorded yet"
+            )
+        return seats | {unit: seats[unit] + 1 for unit in order[:left]}
+
+
+@dataclass(frozen=True, kw_only=True)
+class RaiseListsFromUnitSeats(_RaiseLists):
+    """Divide the seats of a raised chamber among the lists, none below its unit seats.
+
+    The quota of a list is its share of the seats of the party, or the unit seats won there
+    if these are more. Each list gets the whole part, and the seats left go to the largest
+    fractions. Only a party that got more seats than its lists hold is divided again.
+
+    Parameters
+    ----------
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units that have lists. The votes are summed to it.
+    hierarchy : str
+        The hierarchy that says in which of them a won unit lies.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If a party has fewer seats than its lists hold, or the unit seats leave no seats to
+        give by fractions.
+    UnresolvedTieError
+        If two lists of a party have the same claim to its last seat.
+    """
+
+    def _raise(
+        self,
+        party: str,
+        votes: Mapping[str, int],
+        number: int,
+        held: Mapping[str, int],
+        won: Mapping[str, int],
+    ) -> dict[str, int]:
+        value = Fraction(number, sum(votes.values()))
+        quotas = {unit: max(count * value, Fraction(won[unit])) for unit, count in votes.items()}
+        seats = {unit: int(quota) for unit, quota in quotas.items()}
+        fractions = {unit: quota - seats[unit] for unit, quota in quotas.items()}
+        return self._give_by_fraction(party, seats, fractions, number - sum(seats.values()))
+
+
+@dataclass(frozen=True, kw_only=True)
+class RaiseListsByVotesLeft(_RaiseLists):
+    """Give the seats a party gains to its lists, in the order of the votes they have left.
+
+    Every list keeps what it holds. From the votes of a list those are taken off that its unit
+    seats are worth, at the average of the party. The seats of the party that are not unit
+    seats are divided by the votes left. A list whose whole number, with its unit seats, is
+    more than it holds is raised to it. The seats left then go to the largest fractions, and
+    a list that already holds the seat its fraction stands for is passed over.
+
+    Parameters
+    ----------
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units that have lists. The votes are summed to it.
+    hierarchy : str
+        The hierarchy that says in which of them a won unit lies.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If a party has fewer seats than its lists hold, or more seats are asked for by whole
+        numbers than there are to give.
+    UnresolvedTieError
+        If two lists of a party have the same claim to its last seat.
+    """
+
+    def _raise(
+        self,
+        party: str,
+        votes: Mapping[str, int],
+        number: int,
+        held: Mapping[str, int],
+        won: Mapping[str, int],
+    ) -> dict[str, int]:
+        average = Fraction(sum(votes.values()), number)
+        zero = Fraction(0)
+        left = {unit: max(count - average * won[unit], zero) for unit, count in votes.items()}
+        value = Fraction(number - sum(won.values())) / sum(left.values())
+        quotas = {unit: won[unit] + rest * value for unit, rest in left.items()}
+        seats = {unit: max(int(quota), held[unit]) for unit, quota in quotas.items()}
+        fractions = {
+            unit: quota - int(quota) for unit, quota in quotas.items() if quota > seats[unit]
+        }
+        return self._give_by_fraction(party, seats, fractions, number - sum(seats.values()))

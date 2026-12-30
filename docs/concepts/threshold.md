@@ -9,14 +9,20 @@ that does not pass keeps the unit seats it won, but gets no seat from the divisi
 - The share is taken of the valid votes for parties in that section, or, where the law says
   so, of all votes cast in it, the invalid ones included.
 - A law can let a number of unit seats do in place of the share.
+- A law can ask for the share in one part of the area only. A party that reaches it in any part
+  takes part with its votes everywhere.
 - If no party passes, the run stops.
 
 ## In the code
 
-`wahlwerk.calc.compute_passing_share` and `wahlwerk.rules.ApplyThreshold`.
+`wahlwerk.calc.compute_passing_share`, `wahlwerk.rules.ApplyThreshold` and, for a share in one part
+of the area, `wahlwerk.rules.ApplyThresholdPerPart`.
 
 ## In Germany
 
-All laws on record ask for 5 % of the *Zweitstimmen* in the *Land*. In Berlin these were the
+All laws on record but one ask for 5 % of the *Zweitstimmen* in the *Land*. The exception is
+Berlin in 1990, where 5 % in the western or in the eastern *Bezirke* were enough. Two parties
+below 5 % in the whole city came in that way.
+ In Berlin these were the
 ones cast until 2025 and are the valid ones since, and one seat won in a *Wahlkreis* does in
 their place. In 2026 no party stood between the two ways of counting.

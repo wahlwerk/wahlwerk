@@ -24,10 +24,15 @@ from wahlwerk.rules import (
     LISTS,
     MANDATES_UNIT,
     ApplyThreshold,
+    ApplyThresholdPerPart,
     ApportionToLists,
     DeductUnitSeatsPerList,
+    RaiseListsByVotesLeft,
+    RaiseListsFromUnitSeats,
     SumCastVotes,
+    SumCastVotesPerUnit,
     get_cast_fact,
+    get_cast_per_unit_fact,
     get_counts_fact,
     get_election_inputs,
 )
@@ -132,6 +137,141 @@ def test_a_unit_won_where_the_party_has_no_list_is_overhang() -> None:
     trace = deduct({"red": {"north": 2}}, [("west-1", "red")])
     assert trace.get_fact("overhang") == {"red": 1}
     assert trace.get_fact("seats_list") == {"red": 2}
+
+
+def raise_lists(
+    step: type[RaiseListsByVotesLeft] | type[RaiseListsFromUnitSeats],
+    number: int,
+    held: dict[str | None, int],
+    won: Mapping[str, int],
+    rows: Mapping[str, Mapping[str, int]] = ROWS,
+) -> object:
+    """Raise the lists of red to ``number`` seats, with ``won`` unit seats per district."""
+    winners = tuple(
+        UnitResult(f"{place}-{n}", "red", "red", 1)
+        for place, wins in won.items()
+        for n in range(1, wins + 1)
+    )
+    given: dict[Fact, object] = {
+        VOTES: Counts("list", "district", "eligible party", rows),
+        ENTITLEMENT: {"red": number},
+        HELD_PER_LIST: {"red": held},
+        MANDATES_UNIT: winners,
+        HIERARCHIES: {"electoral": TREE},
+    }
+    trace = run_protocol([step(section="list", level="district")], given)
+    lists = trace.get_fact("entitlement_per_list")
+    assert isinstance(lists, dict)
+    return lists["red"]
+
+
+RAISE = [RaiseListsByVotesLeft, RaiseListsFromUnitSeats]
+
+
+def test_unit_seats_are_the_least_quota_of_a_list() -> None:
+    # quotas 7.8, 3.9 and 1.3, the last one lifted to 3: whole 7, 3, 3, and no seat left
+    held: dict[str | None, int] = {"north": 6, "south": 3, "west": 3}
+    assert raise_lists(RaiseListsFromUnitSeats, 13, held, {"west": 3}) == {
+        "north": 7,
+        "south": 3,
+        "west": 3,
+    }
+    # 14 seats: 8.4, 4.2 and 3 use 15 whole seats, one more than there are
+    with pytest.raises(StepError, match="cannot be given by fractions"):
+        raise_lists(RaiseListsFromUnitSeats, 14, held, {"west": 3})
+
+
+def test_seats_gained_go_to_the_lists_with_the_most_votes_left() -> None:
+    # A seat costs 1000 / 13 votes. West has none left after its three unit seats, so the ten
+    # other seats go to 600 and 300 votes: 6.67 and 3.33, and the one gained goes north.
+    held: dict[str | None, int] = {"north": 6, "south": 3, "west": 3}
+    assert raise_lists(RaiseListsByVotesLeft, 13, held, {"west": 3}) == {
+        "north": 7,
+        "south": 3,
+        "west": 3,
+    }
+
+
+def test_a_list_that_holds_the_seat_of_its_fraction_is_passed_over() -> None:
+    # 11 seats: 6.6, 3.3, 1.1. The largest fraction is in the north, which holds 7 already.
+    held: dict[str | None, int] = {"north": 7, "south": 3, "west": 0}
+    assert raise_lists(RaiseListsByVotesLeft, 11, held, {}) == {"north": 7, "south": 3, "west": 1}
+    held = {"north": 7, "south": 3, "west": 1}
+    assert raise_lists(RaiseListsByVotesLeft, 12, held, {}) == {"north": 7, "south": 4, "west": 1}
+
+
+@pytest.mark.parametrize("step", RAISE)
+def test_a_party_without_a_gain_or_with_one_list_is_not_divided(
+    step: type[RaiseListsByVotesLeft] | type[RaiseListsFromUnitSeats],
+) -> None:
+    odd: dict[str | None, int] = {"north": 1, "south": 1, "west": 8}
+    assert raise_lists(step, 10, odd, {"west": 3}) == odd
+    assert raise_lists(step, 12, {None: 10}, {"west": 3}) == {None: 12}
+
+
+@pytest.mark.parametrize("step", RAISE)
+def test_raising_lists_stops_on_a_loss_a_missing_list_and_a_tie(
+    step: type[RaiseListsByVotesLeft] | type[RaiseListsFromUnitSeats],
+) -> None:
+    with pytest.raises(StepError, match="its lists hold 10"):
+        raise_lists(step, 9, {"north": 6, "south": 3, "west": 1}, {})
+    rows = {"north": {"red": 50}, "south": {"red": 50}}
+    with pytest.raises(StepError, match="where it has no list"):
+        raise_lists(step, 4, {"north": 1, "south": 1, "west": 1}, {"west": 1}, rows)
+    with pytest.raises(UnresolvedTieError, match="north.*south"):
+        raise_lists(step, 3, {"north": 1, "south": 1}, {}, rows)
+
+
+HALVES = Hierarchy(
+    "halves",
+    {
+        "country": ("country", None),
+        "upper": ("half", "country"),
+        "lower": ("half", "country"),
+        "north": ("district", "upper"),
+        "south": ("district", "lower"),
+    },
+)
+
+
+def test_one_part_of_the_area_is_enough_for_the_threshold() -> None:
+    step = ApplyThresholdPerPart(
+        share=Fraction(5, 100), section="list", level="district", part="half", number_unit_seats=1
+    )
+    # green has 5 of 100 cast above and nothing below, grey 4 and 4, blue won a unit
+    above = {"red": 90, "green": 5, "grey": 4}
+    below = {"red": 895, "grey": 4, "blue": 1}
+    given: dict[Fact, object] = {
+        get_counts_fact("list", level, "party"): Counts(
+            "list", level, "party", {names[0]: above, names[1]: below}
+        )
+        for level, names in (("district", ("north", "south")), ("half", ("upper", "lower")))
+    }
+    given[get_cast_per_unit_fact("list", "half")] = {"upper": 100, "lower": 1000}
+    given[MANDATES_UNIT] = (UnitResult("u", "blue", "blue", 1),)
+    kept = run_protocol([step], given).get_fact("list per district and eligible party")
+    assert isinstance(kept, Counts)
+    assert set(kept.compute_column_totals()) == {"red", "green", "blue"}
+    # with one invalid vote more above, green falls below 5 % of the votes cast
+    given[get_cast_per_unit_fact("list", "half")] = {"upper": 101, "lower": 1000}
+    kept = run_protocol([step], given).get_fact("list per district and eligible party")
+    assert isinstance(kept, Counts)
+    assert set(kept.compute_column_totals()) == {"red", "blue"}
+
+
+def test_votes_cast_are_added_up_per_part() -> None:
+    tally = Tally(
+        [
+            TallyRow("north", "votes", "list", None, "red", 5),
+            TallyRow("north", "invalid", "list", None, None, 2),
+            TallyRow("south", "votes", "list", None, "red", 3),
+        ]
+    )
+    given = {Fact("tally", Tally, "Counts."): tally, HIERARCHIES: {"halves": HALVES}}
+    step = SumCastVotesPerUnit(section="list", level="half", hierarchy="halves")
+    assert run_protocol([step], given).get_fact("list cast per half") == {"upper": 7, "lower": 3}
+    with pytest.raises(StepError, match="no hierarchy 'electoral'"):
+        run_protocol([replace(step, hierarchy="electoral")], given)
 
 
 @pytest.mark.parametrize(

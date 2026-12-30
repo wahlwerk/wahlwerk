@@ -30,6 +30,7 @@ __all__ = [
     "TALLY",
     "count_seats",
     "get_cast_fact",
+    "get_cast_per_unit_fact",
     "get_election_inputs",
     "get_lot",
 ]
@@ -96,6 +97,15 @@ SEATS_PER_LIST = Fact(
 def get_cast_fact(section: str) -> Fact:
     """The fact that holds all votes cast in ``section``, valid or not."""
     return Fact(f"{section} cast", int, f"The votes cast in the {section}, invalid ones included.")
+
+
+def get_cast_per_unit_fact(section: str, level: str) -> Fact:
+    """The fact that holds all votes cast in ``section`` in each unit of ``level``."""
+    return Fact(
+        f"{section} cast per {level}",
+        dict,
+        f"The votes cast in the {section} per {level}, invalid ones included.",
+    )
 
 
 def get_election_inputs(

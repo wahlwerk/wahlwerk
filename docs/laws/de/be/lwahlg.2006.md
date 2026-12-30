@@ -18,9 +18,8 @@ One law object covers the elections of 2006, 2011, 2016, 2021 and 2023. The text
 in 2006, 2011 and 2016 were not read. For each of these elections the final report prints the
 whole calculation, and the run gives the same numbers in every table.
 
-The election of 2001 is not covered. Its report (Tab. 4.5) divides the seats of a party among
-the Bezirke in another way: the Wahlkreis seats come off first, with the votes they are worth.
-The seats per party of 2001 come out right under this law all the same.
+The elections of 1999 and 2001 fall under [de.be.lwahlg.1999](lwahlg.1999.md), in which the seats
+a party gains went to its Bezirkslisten in another way.
 
 ## Provisions
 

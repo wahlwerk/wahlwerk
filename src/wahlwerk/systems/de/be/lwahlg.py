@@ -1,7 +1,7 @@
 """Landeswahlgesetz (LWahlG) of Berlin: the Abgeordnetenhaus von Berlin.
 
-The pages of this law, provision by provision, are ``docs/laws/de/be/lwahlg.2006.md`` and
-``docs/laws/de/be/lwahlg.2025.md``.
+The pages of this law, provision by provision, are ``docs/laws/de/be/lwahlg.1990.md``,
+``lwahlg.1995.md``, ``lwahlg.1999.md``, ``lwahlg.2006.md`` and ``lwahlg.2025.md``.
 
 The steps stand in the same order and form as in ``st/lwg.py`` and ``mv/lkwg.py``, so that
 the three can be read side by side. What only Berlin has: a party stands with one
@@ -9,10 +9,21 @@ Landesliste or with a Bezirksliste in each Bezirk, one Wahlkreis seat does in pl
 and the chamber is raised once, to a size worked out from the Zweitstimmen, where the other
 two raise it round by round.
 
-The two versions differ in the threshold: until 29 April 2025 the 5 % were those of all
-Zweitstimmen cast, invalid ones included, and since then those of the valid ones. How the
-chamber is raised stood in Sec. 73 (6) of the Landeswahlordnung (LWO) until 2025. The new LWO
-has no such rule, and the Landeswahlleitung went on using the old one in 2026.
+Where the five versions differ:
+
+- The size: 200 seats in 1990, 150 in 1995, 130 since 1999.
+- The threshold: in 1990 the 5 % counted in the western or in the eastern Bezirke, since 1995
+  in Berlin as a whole. Until 29 April 2025 they were those of all Zweitstimmen cast, invalid
+  ones included, and since then those of the valid ones.
+- The lists of a party in the raised chamber: in 1990 divided again with the Wahlkreis seats
+  as the least number, in 1995 to 2001 the seats gained go to the lists by the votes left
+  after the Wahlkreis seats, and since 2006 divided again so that no list loses a seat.
+
+How the chamber is raised stood in Sec. 73 of the Landeswahlordnung (LWO) until 2025. The new
+LWO has no such rule, and the Landeswahlleitung went on using the old one in 2026.
+
+The texts of 1990 to 2001 were read in part only. What was read, and what was taken from the
+final reports and from VerfGH 175/01, stands on the page of each version.
 
 Not modelled: Sec. 17 (4) on a list with fewer names than seats, which needs the
 nominations.
@@ -31,19 +42,38 @@ from wahlwerk.rules import (
     ELECTION_INPUTS,
     LISTS,
     ApplyThreshold,
+    ApplyThresholdPerPart,
     ApportionSeats,
     ApportionToLists,
     DeductUnitSeatsPerList,
     ElectOnePerUnit,
     FormChamber,
     RaiseInProportion,
+    RaiseListsByVotesLeft,
+    RaiseListsFromUnitSeats,
     SetChamberSize,
     SetSeatsToApportion,
     SumCastVotes,
+    SumCastVotesPerUnit,
     SumVotes,
 )
 
-__all__ = ["LWAHLG_2006", "LWAHLG_2025"]
+__all__ = ["LWAHLG_1990", "LWAHLG_1995", "LWAHLG_1999", "LWAHLG_2006", "LWAHLG_2025"]
+
+VERSION_1990 = (
+    "LWahlG vom 25. September 1987 (GVBl. S. 2370), geändert durch die Gesetze vom "
+    "3. September 1990 (GVBl. S. 1881) und vom 6. Oktober 1990 (GVBl. S. 2140), mit der LWO in "
+    "der Fassung vom 25. September 1990 (GVBl. S. 2079)"
+)
+VERSION_1995 = (
+    "LWahlG vom 25. September 1987 (GVBl. S. 2370) in der bei der Wahl vom 22. Oktober 1995 "
+    "geltenden Fassung, mit der LWO in der Fassung vom 25. September 1990 (GVBl. S. 2079)"
+)
+VERSION_1999 = (
+    "LWahlG vom 25. September 1987 (GVBl. S. 2370) in der bei den Wahlen von 1999 und 2001 "
+    "geltenden Fassung, mit der LWO, geändert durch die Sechste Verordnung vom "
+    "1. Februar 1999 (GVBl. S. 64)"
+)
 
 VERSION_2006 = (
     "LWahlG vom 25. September 1987 (GVBl. S. 2370) in der bis zum 29. April 2025 geltenden "
@@ -53,6 +83,8 @@ VERSION_2025 = (
     "LWahlG vom 25. September 1987 (GVBl. S. 2370), zuletzt geändert durch Artikel 1 des "
     "Gesetzes vom 17. April 2025 (GVBl. S. 210)"
 )
+SOURCE_1990 = "https://pardok.parlament-berlin.de/starweb/adis/citat/VT/11/DruckSachen/d11-1226.pdf"
+SOURCE_1999 = "https://www.wahlrecht.de/wahlpruefung/20030321.htm"
 SOURCE_2006 = (
     "https://www.berlin.de/wahlen/wahlen/berliner-wahlen-2023/allgemeine-informationen/"
     "rechtsgrundlagen_2023_final.pdf"
@@ -68,7 +100,7 @@ COUNT_SECOND = SumVotes(
 ELECT = ElectOnePerUnit(section="erststimme", level="wahlkreis", provision="Sec. 16")
 
 
-def _get_division(*, keeps_held: bool, provision: str) -> tuple[Step, ...]:
+def _get_division(to_lists: Step) -> tuple[Step, ...]:
     """Sec. 17 (1) S. 2 to (4): the seats of one chamber size, down to each list."""
     return (
         SetSeatsToApportion(section="zweitstimme", level="bezirk", provision="Sec. 17 (1) S. 2"),
@@ -78,40 +110,168 @@ def _get_division(*, keeps_held: bool, provision: str) -> tuple[Step, ...]:
             level="bezirk",
             provision="Sec. 17 (2)",
         ),
-        ApportionToLists(
-            method=calc.compute_largest_remainder,
-            section="zweitstimme",
-            level="bezirk",
-            keeps_held=keeps_held,
-            provision=provision,
-        ),
+        to_lists,
         DeductUnitSeatsPerList(level="bezirk", provision="Sec. 17 (4), 19 (1)"),
     )
 
 
-# The first division, and the one of the raised chamber, in which no list loses a seat.
-ALLOCATE = Phase(
-    "allocate",
-    (
-        *_get_division(keeps_held=False, provision="Sec. 17 (3)"),
-        RaiseInProportion(
-            block=_get_division(keeps_held=True, provision="Sec. 17 (3), 19 (1)"),
-            section="zweitstimme",
-            level="bezirk",
-            provision="Sec. 19 (2)",
+def _get_allocation(raised_to_lists: Step) -> Phase:
+    """The first division, and the one of the raised chamber with its own way to the lists."""
+    first_to_lists = ApportionToLists(
+        method=calc.compute_largest_remainder,
+        section="zweitstimme",
+        level="bezirk",
+        keeps_held=False,
+        provision="Sec. 17 (3)",
+    )
+    return Phase(
+        "allocate",
+        (
+            *_get_division(first_to_lists),
+            RaiseInProportion(
+                block=_get_division(raised_to_lists),
+                section="zweitstimme",
+                level="bezirk",
+                provision="Sec. 19 (2)",
+            ),
         ),
-    ),
+    )
+
+
+# In the raised chamber no list loses a seat.
+ALLOCATE = _get_allocation(
+    ApportionToLists(
+        method=calc.compute_largest_remainder,
+        section="zweitstimme",
+        level="bezirk",
+        keeps_held=True,
+        provision="Sec. 17 (3), 19 (1)",
+    )
+)
+# The seats a party gains go to its lists by the votes left after the Wahlkreis seats.
+ALLOCATE_BY_VOTES_LEFT = _get_allocation(
+    RaiseListsByVotesLeft(section="zweitstimme", level="bezirk", provision="Sec. 73 (6) LWO")
 )
 
 # No provision of its own: it assembles what Sec. 16 to 19 have decided.
 FORM = Phase("form", (FormChamber(provision="Sec. 16 to 19"),))
 
+# 5 % of all Zweitstimmen cast in Berlin, or one Wahlkreis.
+COUNT_WITH_CAST = Phase(
+    "count",
+    (COUNT_FIRST, COUNT_SECOND, SumCastVotes(section="zweitstimme", provision="Sec. 18")),
+)
+QUALIFY_BY_CAST = Phase(
+    "qualify",
+    (
+        ELECT,
+        ApplyThreshold(
+            share=Fraction(5, 100),
+            section="zweitstimme",
+            level="bezirk",
+            counts_invalid=True,
+            number_unit_seats=1,
+            provision="Sec. 18",
+        ),
+    ),
+)
+
+TITLE = (
+    "Gesetz über die Wahlen zum Abgeordnetenhaus und zu den "
+    "Bezirksverordnetenversammlungen (Landeswahlgesetz)"
+)
+
+LWAHLG_1990 = Law(
+    id="de.be.lwahlg.1990",
+    title=TITLE,
+    body="de.be.abgeordnetenhaus",
+    matter=ELECTION,
+    version=VERSION_1990,
+    source=SOURCE_1990,
+    in_force_from=date(1990, 10, 9),
+    in_force_until=date(1995, 7, 2),
+    inputs=(*ELECTION_INPUTS, LISTS),
+    protocol=(
+        Phase("frame", (SetChamberSize(seats=200, provision="Art. 25 (2) VvB"),)),
+        Phase(
+            "count",
+            (
+                COUNT_FIRST,
+                COUNT_SECOND,
+                SumVotes(
+                    section="zweitstimme",
+                    level="stadthaelfte",
+                    by="party",
+                    hierarchy="stadthaelfte",
+                    provision="Sec. 32a (3)",
+                ),
+                SumCastVotesPerUnit(
+                    section="zweitstimme",
+                    level="stadthaelfte",
+                    hierarchy="stadthaelfte",
+                    provision="Sec. 32a (3)",
+                ),
+            ),
+        ),
+        Phase(
+            "qualify",
+            (
+                ELECT,
+                ApplyThresholdPerPart(
+                    share=Fraction(5, 100),
+                    section="zweitstimme",
+                    level="bezirk",
+                    part="stadthaelfte",
+                    number_unit_seats=1,
+                    provision="Sec. 32a (3)",
+                ),
+            ),
+        ),
+        _get_allocation(
+            RaiseListsFromUnitSeats(section="zweitstimme", level="bezirk", provision="Sec. 73 LWO")
+        ),
+        FORM,
+    ),
+)
+"""The Landeswahlgesetz as it governed the first election in all of Berlin, in 1990."""
+
+LWAHLG_1995 = Law(
+    id="de.be.lwahlg.1995",
+    title=TITLE,
+    body="de.be.abgeordnetenhaus",
+    matter=ELECTION,
+    version=VERSION_1995,
+    source=SOURCE_1999,
+    in_force_from=date(1995, 7, 3),
+    in_force_until=date(1999, 1, 31),
+    inputs=(*ELECTION_INPUTS, LISTS),
+    protocol=(
+        Phase("frame", (SetChamberSize(seats=150, provision="Art. 25 (2) VvB"),)),
+        COUNT_WITH_CAST,
+        QUALIFY_BY_CAST,
+        ALLOCATE_BY_VOTES_LEFT,
+        FORM,
+    ),
+)
+"""The Landeswahlgesetz as it governed the election of 1995."""
+
+LWAHLG_1999 = Law(
+    id="de.be.lwahlg.1999",
+    title=TITLE,
+    body="de.be.abgeordnetenhaus",
+    matter=ELECTION,
+    version=VERSION_1999,
+    source=SOURCE_1999,
+    in_force_from=date(1999, 2, 1),
+    in_force_until=date(2006, 3, 8),
+    inputs=(*ELECTION_INPUTS, LISTS),
+    protocol=(FRAME, COUNT_WITH_CAST, QUALIFY_BY_CAST, ALLOCATE_BY_VOTES_LEFT, FORM),
+)
+"""The Landeswahlgesetz as it governed the elections of 1999 and 2001."""
+
 LWAHLG_2006 = Law(
     id="de.be.lwahlg.2006",
-    title=(
-        "Gesetz über die Wahlen zum Abgeordnetenhaus und zu den "
-        "Bezirksverordnetenversammlungen (Landeswahlgesetz)"
-    ),
+    title=TITLE,
     body="de.be.abgeordnetenhaus",
     matter=ELECTION,
     version=VERSION_2006,
@@ -119,39 +279,13 @@ LWAHLG_2006 = Law(
     in_force_from=date(2006, 3, 9),
     in_force_until=date(2025, 4, 29),
     inputs=(*ELECTION_INPUTS, LISTS),
-    protocol=(
-        FRAME,
-        Phase(
-            "count",
-            (
-                COUNT_FIRST,
-                COUNT_SECOND,
-                SumCastVotes(section="zweitstimme", provision="Sec. 18"),
-            ),
-        ),
-        Phase(
-            "qualify",
-            (
-                ELECT,
-                ApplyThreshold(
-                    share=Fraction(5, 100),
-                    section="zweitstimme",
-                    level="bezirk",
-                    counts_invalid=True,
-                    number_unit_seats=1,
-                    provision="Sec. 18",
-                ),
-            ),
-        ),
-        ALLOCATE,
-        FORM,
-    ),
+    protocol=(FRAME, COUNT_WITH_CAST, QUALIFY_BY_CAST, ALLOCATE, FORM),
 )
 """The Landeswahlgesetz as it governed the elections from 2006 to 2023."""
 
 LWAHLG_2025 = Law(
     id="de.be.lwahlg.2025",
-    title=LWAHLG_2006.title,
+    title=TITLE,
     body="de.be.abgeordnetenhaus",
     matter=ELECTION,
     version=VERSION_2025,
