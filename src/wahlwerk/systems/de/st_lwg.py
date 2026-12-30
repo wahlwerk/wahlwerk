@@ -2,6 +2,9 @@
 
 The page of this law, provision by provision, is ``docs/laws/de.st.lwg.2021.md``.
 
+The steps stand in the same order and form as in ``mv_lkwg.py``, so that the two can be
+read side by side.
+
 Two rules of it are built: the election (Sec. 31 to 35), and who follows a member who
 leaves (Sec. 40), of which two versions differ in one setting.
 
@@ -41,9 +44,21 @@ from wahlwerk.rules import (
 
 __all__ = ["LWG_2021", "LWG_2021_SEC_40", "LWG_2025_SEC_40"]
 
-FIVE_PERCENT = Fraction(5, 100)
+VERSION_2021 = (
+    "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "
+    "zuletzt geändert durch Artikel 2 des Gesetzes vom 19. März 2021 (GVBl. LSA S. 98)"
+)
+VERSION_2025 = (
+    "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "
+    "zuletzt geändert durch Gesetz vom 7. Februar 2025 (GVBl. LSA S. 316)"
+)
+SOURCE_2021 = (
+    "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
+    "Gesetze_8.WP/2021_Wahlgesetz_LWG.pdf"
+)
 
-# Sec. 35 (4) to (7): the seats of one chamber size, which Sec. 35 (8) repeats.
+# Sec. 35 (4) to (7): the seats of one chamber size, which Sec. 35 (8) repeats. After
+# each division Sec. 35 (8a) measures the seats needed for a Fraktion.
 ALLOCATE: tuple[Step, ...] = (
     SetSeatsToApportion(section="zweitstimme", level="land", provision="Sec. 35 (4)"),
     ApportionSeats(
@@ -53,27 +68,16 @@ ALLOCATE: tuple[Step, ...] = (
         provision="Sec. 35 (5), (6)",
     ),
     DeductUnitSeats(provision="Sec. 35 (7)"),
-)
-
-# Sec. 35 (8a): the seats needed for a Fraktion, measured after each division.
-CAUCUS = SetCaucusSizeFromAllVotes(
-    share=FIVE_PERCENT, section="zweitstimme", level="land", provision="Sec. 35 (8a)"
-)
-
-VERSION_2021 = (
-    "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "
-    "zuletzt geändert durch Artikel 2 des Gesetzes vom 19. März 2021 (GVBl. LSA S. 98)"
-)
-SOURCE_2021 = (
-    "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
-    "Gesetze_8.WP/2021_Wahlgesetz_LWG.pdf"
+    SetCaucusSizeFromAllVotes(
+        share=Fraction(5, 100), section="zweitstimme", level="land", provision="Sec. 35 (8a)"
+    ),
 )
 
 LWG_2021 = Law(
     id="de.st.lwg.2021",
     title="Wahlgesetz des Landes Sachsen-Anhalt (LWG)",
-    matter=ELECTION,
     body="de.st.landtag",
+    matter=ELECTION,
     version=VERSION_2021,
     source=SOURCE_2021,
     # The day it first applied is not on record, so in_force_from stays open.
@@ -94,7 +98,10 @@ LWG_2021 = Law(
             (
                 ElectOnePerUnit(section="erststimme", level="wahlkreis", provision="Sec. 33"),
                 ApplyThreshold(
-                    share=FIVE_PERCENT, section="zweitstimme", level="land", provision="Sec. 35 (3)"
+                    share=Fraction(5, 100),
+                    section="zweitstimme",
+                    level="land",
+                    provision="Sec. 35 (3)",
                 ),
             ),
         ),
@@ -102,13 +109,8 @@ LWG_2021 = Law(
             "allocate",
             (
                 *ALLOCATE,
-                CAUCUS,
                 RaiseByOverhang(
-                    block=(
-                        RaiseChamberSize(factor=2, provision="Sec. 35 (8)"),
-                        *ALLOCATE,
-                        CAUCUS,
-                    ),
+                    block=(RaiseChamberSize(factor=2, provision="Sec. 35 (8)"), *ALLOCATE),
                     number_rounds_full=2,
                     provision="Sec. 35 (8), (8a)",
                 ),
@@ -130,8 +132,8 @@ VACATE = VacateSeat(
 LWG_2021_SEC_40 = Law(
     id="de.st.lwg.2021.sec40",
     title="Wahlgesetz des Landes Sachsen-Anhalt (LWG), Sec. 40: Übergang des Sitzes",
-    matter=SUCCESSION_MATTER,
     body="de.st.landtag",
+    matter=SUCCESSION_MATTER,
     version=VERSION_2021,
     source=SOURCE_2021,
     in_force_until=date(2025, 2, 20),
@@ -153,12 +155,9 @@ LWG_2021_SEC_40 = Law(
 LWG_2025_SEC_40 = Law(
     id="de.st.lwg.2025.sec40",
     title="Wahlgesetz des Landes Sachsen-Anhalt (LWG), Sec. 40: Übergang des Sitzes",
-    matter=SUCCESSION_MATTER,
     body="de.st.landtag",
-    version=(
-        "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "
-        "zuletzt geändert durch Gesetz vom 7. Februar 2025 (GVBl. LSA S. 316)"
-    ),
+    matter=SUCCESSION_MATTER,
+    version=VERSION_2025,
     in_force_from=date(2025, 2, 21),
     inputs=(CHAMBER, EVENT, RESERVES),
     protocol=(

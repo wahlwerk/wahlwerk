@@ -8,7 +8,7 @@ a tool can check.
 | What | Form | Example |
 | --- | --- | --- |
 | Module | snake_case, one concept or one layer | `trace.py`, `rules.py` |
-| A law | one module per law, in the folder of its country | `systems/de/st.py` |
+| A law | one module per law, `<land>_<law>.py`, in the folder of its country | `systems/de/st_lwg.py` |
 | Test | `test_<what is tested>.py` | `tests/test_bundle.py` |
 | Concept page | the name of the concept | `docs/concepts/tally.md` |
 | Law page | the id of the law | `docs/laws/de.st.lwg.2021.md` |
@@ -49,6 +49,21 @@ a tool can check.
 - An error ends in `Error`.
 - Parts that do the same kind of job look alike. Every step has `get_reads`,
   `get_writes` and `apply`, takes `provision`, and names its `phases`.
+
+### Modules of laws
+
+All of them have the same form, so that two laws can be read side by side and a
+difference in the code is a difference in the law:
+
+- Order: docstring, `VERSION_<year>` and `SOURCE_<year>`, the blocks of steps that are
+  used more than once, then the laws. The year is the one in the id of the law.
+- A number of the law stands at the step whose provision sets it, never in a constant.
+  Two provisions that both say 5 % are two rules, and one can change without the other.
+- `ALLOCATE` is all that is worked out for one chamber size. A loop repeats it whole.
+- A step stands only where the law has the rule. What a neighbouring law has and this
+  one does not is said in the docstring, not built as an empty step.
+- The fields of a `Law` come in the order of the class, with `source` and the dates
+  after `version`.
 
 ### Argument order
 

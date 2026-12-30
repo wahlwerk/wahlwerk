@@ -29,28 +29,25 @@ from wahlwerk.rules import (
 
 __all__ = ["VERF_2020_ART_51", "VERF_2020_ART_65", "VERF_2020_ART_78"]
 
-HALF = Fraction(1, 2)
-TWO_THIRDS = Fraction(2, 3)
-
-VERSION = (
+VERSION_2020 = (
     "Verfassung des Landes Sachsen-Anhalt vom 16. Juli 1992 (GVBl. LSA S. 600), zuletzt "
     "geändert durch Artikel 1 des Gesetzes vom 20. März 2020 (GVBl. LSA S. 64)"
 )
-SOURCE = (
+SOURCE_2020 = (
     "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
     "Gesetze_8.WP/2022_07_Landesverfassung_LV.pdf"
 )
 
 # Art. 51 (2): more than half of the members, presumed until the lack is established.
-QUORUM_HALF = CheckQuorum(share=HALF, is_presumed=True, provision="Art. 51 (2)")
+QUORUM = CheckQuorum(share=Fraction(1, 2), is_presumed=True, provision="Art. 51 (2)")
 
 VERF_2020_ART_51 = Law(
     id="de.st.verf.2020.art51",
     title="Verfassung des Landes Sachsen-Anhalt, Artikel 51: Abstimmungen",
     body="de.st.landtag",
     matter="motion",
-    version=VERSION,
-    source=SOURCE,
+    version=VERSION_2020,
+    source=SOURCE_2020,
     inputs=(CHAMBER, DIVISION),
     protocol=(
         Phase(
@@ -59,10 +56,10 @@ VERF_2020_ART_51 = Law(
                 RepeatBallots(
                     block=(
                         CountBallot(provision="Art. 51 (1) S. 1"),
-                        QUORUM_HALF,
+                        QUORUM,
                         DecideByMajority(
                             of="votes_without_abstentions",
-                            share=HALF,
+                            share=Fraction(1, 2),
                             needs_quorum=True,
                             provision="Art. 51 (1) S. 1, 2",
                         ),
@@ -81,8 +78,8 @@ VERF_2020_ART_65 = Law(
     title="Verfassung des Landes Sachsen-Anhalt, Artikel 65: Bildung der Landesregierung",
     body="de.st.landtag",
     matter="election-of-head-of-government",
-    version=VERSION,
-    source=SOURCE,
+    version=VERSION_2020,
+    source=SOURCE_2020,
     inputs=(CHAMBER, DIVISION, DIVISION_END_OF_TERM),
     protocol=(
         Phase(
@@ -91,20 +88,22 @@ VERF_2020_ART_65 = Law(
                 RepeatBallots(
                     block=(
                         CountBallot(provision="Art. 65 (1)"),
-                        DecideByMajority(of="members", share=HALF, provision="Art. 65 (2) S. 1, 3"),
+                        DecideByMajority(
+                            of="members", share=Fraction(1, 2), provision="Art. 65 (2) S. 1, 3"
+                        ),
                     ),
                     number_ballots=2,
                     is_last_rule=False,
                     provision="Art. 65 (2) S. 1, 2",
                 ),
-                DecideEndOfTerm(after=2, share=HALF, provision="Art. 65 (2) S. 3, 4"),
+                DecideEndOfTerm(after=2, share=Fraction(1, 2), provision="Art. 65 (2) S. 3, 4"),
                 RepeatBallots(
                     block=(
                         CountBallot(provision="Art. 65 (1)"),
-                        QUORUM_HALF,
+                        QUORUM,
                         DecideByMajority(
                             of="votes_without_abstentions",
-                            share=HALF,
+                            share=Fraction(1, 2),
                             needs_quorum=True,
                             provision="Art. 65 (2) S. 5; Art. 51 (1) S. 2, (1a)",
                         ),
@@ -124,8 +123,8 @@ VERF_2020_ART_78 = Law(
     title="Verfassung des Landes Sachsen-Anhalt, Artikel 78: Verfassungsänderungen",
     body="de.st.landtag",
     matter="amendment-of-constitution",
-    version=VERSION,
-    source=SOURCE,
+    version=VERSION_2020,
+    source=SOURCE_2020,
     inputs=(CHAMBER, DIVISION),
     protocol=(
         Phase(
@@ -134,10 +133,10 @@ VERF_2020_ART_78 = Law(
                 RepeatBallots(
                     block=(
                         CountBallot(provision="Art. 78 (2)"),
-                        QUORUM_HALF,
+                        QUORUM,
                         DecideByMajority(
                             of="members",
-                            share=TWO_THIRDS,
+                            share=Fraction(2, 3),
                             is_share_enough=True,
                             needs_quorum=True,
                             provision="Art. 78 (2)",
