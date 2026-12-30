@@ -127,7 +127,8 @@ def compute_d_hondt_index(votes: Counts, seats: Counts) -> Fraction:
 def compute_cox_shugart(votes: Counts, seats: Counts) -> Fraction:
     """Cox-Shugart: the slope of the line through seat shares over vote shares.
 
-    1 is proportional. Above 1 larger names gain, below 1 smaller ones. Raises
+    1 is proportional. Above 1 larger names gain, below 1 smaller ones
+    (Cox.CommentGallaghersProportionality.1991). Raises
     ``ValueError`` if all names have the same votes: no line can be laid then.
 
     >>> compute_cox_shugart({"a": 50, "b": 30, "c": 20}, {"a": 6, "b": 3, "c": 1})

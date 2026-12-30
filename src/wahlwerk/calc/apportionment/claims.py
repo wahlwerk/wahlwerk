@@ -34,7 +34,8 @@ def compute_contested_garment(
 
     Up to half of all claims everyone gets the same, but nobody more than half of what they
     claim. Above that everyone loses the same, but nobody more than half. For two claims
-    this means: what only one of them claims is theirs, and the rest is halved.
+    this means: what only one of them claims is theirs, and the rest is halved
+    (Aumann.GameTheoreticAnalysis.1985).
 
     Parameters
     ----------

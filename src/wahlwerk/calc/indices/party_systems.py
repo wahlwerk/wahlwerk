@@ -72,7 +72,7 @@ def compute_competitiveness(counts: Counts) -> Fraction:
 
 
 def compute_volatility(before: Counts, after: Counts) -> Fraction:
-    """The share that changed sides between two elections (Pedersen).
+    """The share that changed sides between two elections (Pedersen.DynamicsEuropeanParty.1979).
 
     Half the sum of all differences between the shares. Both sides list the same
     parties; one that is new or gone has 0 on the other side.
@@ -84,10 +84,11 @@ def compute_volatility(before: Counts, after: Counts) -> Fraction:
 
 
 def compute_nationalization(shares: Counts) -> Fraction:
-    """How evenly one party is spread over the units (Jones and Mainwaring).
+    """How evenly one party is spread over the units.
 
-    1 less the Gini coefficient of its vote shares. Every unit weighs the same, whatever
-    its size. 1 is the same share everywhere.
+    The score of Jones.NationalizationPartiesParty.2003: 1 less the Gini coefficient of its
+    vote shares. Every unit weighs the same, whatever its size. 1 is the same share
+    everywhere. All votes in one of n units is 1/n, not 0.
 
     Parameters
     ----------
@@ -110,7 +111,8 @@ def compute_nationalization(shares: Counts) -> Fraction:
 def compute_nationalization_golosov(shares: Counts) -> Fraction:
     """The same question after Golosov: 0 is all votes in one unit, 1 the same everywhere.
 
-    The effective number of units, set to run from 0 to 1. The parameters are those of
+    The effective number of units, set to run from 0 to 1
+    (Golosov.PartySystemNationalization.2016, equation 4). The parameters are those of
     :func:`compute_nationalization`, with at least two units.
 
     >>> compute_nationalization_golosov({"north": 0.4, "south": 0.2})

@@ -38,7 +38,16 @@ From D'Hondt to the divisors of your own they are divisor methods: the highest c
 taken over from the first engine, which cites
 `Pukelsheim.ProportionalRepresentationApportionment.2017` and
 `Balinski.FairRepresentationMeeting.2001`. They were tested here against dividing seat by
-seat; the pages in the two books are not checked yet.
+seat; the pages in the two books are not checked yet. Five of them (D'Hondt, Sainte-Laguë,
+Huntington-Hill, Dean and Adams) and Hare/Niemeyer give the seats that
+`Balinski.QuotaMethodApportionment.1975` prints for its example (pp. 702 to 708).
+
+Macau divides by 1, 2, 4, 8 and the further powers of 2 (Art. 17 of the *Lei Eleitoral para
+a Assembleia Legislativa*, Lei n.º 3/2001, in the
+[collection of the Assembly](https://www.al.gov.mo/file/colect/col_lei-09/p2a.pdf), p. 14, read
+2026-12-30). That text is from 2009; later amendments were not read. The law also settles a
+tie: the seat goes to the list that has none yet, then to the one with more votes, and only
+then by lot. `compute_macau` is the formula alone and returns the tied names.
 
 ## Quotas
 
@@ -66,6 +75,10 @@ stays within their ideal share of the chamber so far, rounded up. Where two clai
 order is followed to the end. Names that have the same seats in all of them are certain, and
 the others are tied.
 
+The rule was compared with `Balinski.QuotaMethodApportionment.1975`, p. 714, on 2026-12-30. The
+paper also proves that no other method keeps the ideal share, never takes a seat away when
+the chamber grows, and is consistent in their sense.
+
 ## Clauses and claims
 
 - `compute_with_minimum` gives every name a least number of seats and divides the rest again.
@@ -83,10 +96,10 @@ the others are tied.
 
 ## Sources that are missing
 
-The functions of the last three sections and the quotas are written from their definitions
-and tested by counting. For the quota method the bibliography has
-`Balinski.FairRepresentationMeeting.2001`, whose pages are not checked yet. For the contested
-garment rule, the quota of Imperiali and the method of Macau it has no work yet.
+The clauses, the checks and the quotas are written from their definitions and tested by
+counting. The contested garment rule was compared with `Aumann.GameTheoreticAnalysis.1985`
+(pp. 196 to 200) on 2026-12-30, and its table of the Talmud is a test. For the quota of
+Imperiali the bibliography has `Gallagher.PoliticsElectoralSystems.2005`, which was not read.
 
 ## In Germany
 

@@ -28,7 +28,8 @@ def _get_shares_above_zero(counts: Counts) -> list[Fraction]:
 def compute_entropy(counts: Counts) -> float:
     """Shannon: how uncertain the name on a vote drawn at random is, in natural units.
 
-    0 is one name with everything. A name without votes adds nothing.
+    0 is one name with everything. A name without votes adds nothing
+    (Shannon.MathematicalTheoryCommunication.1948).
 
     >>> round(compute_entropy({"a": 50, "b": 50}), 6)
     0.693147
@@ -55,8 +56,9 @@ def compute_renyi(counts: Counts, order: Number) -> float:
 
 
 def compute_effective_number_of_order(counts: Counts, order: Number) -> float:
-    """The number of equal names that would be as mixed as these (Hill).
+    """The number of equal names that would be as mixed as these.
 
+    The diversity number of Hill.DiversityEvennessUnifying.1973.
     At order 2 it is the number of Laakso and Taagepera, which
     :func:`wahlwerk.calc.compute_effective_number` gives as an exact fraction. At order 0
     it counts the names with votes.

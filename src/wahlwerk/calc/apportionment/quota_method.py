@@ -40,7 +40,7 @@ def compute_quota_method(
     and one more, as with D'Hondt. A name takes part only while the next seat keeps it within
     its ideal share of the chamber so far, rounded up. So no name strays a full seat from
     its ideal share, and none loses a seat when the chamber grows
-    (Balinski.FairRepresentationMeeting.2001).
+    (Balinski.QuotaMethodApportionment.1975).
 
     Where claims are equal, every order is followed to the end. Names that have the same
     seats in all of them are certain, the others are tied.
