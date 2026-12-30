@@ -171,9 +171,12 @@ seats from lists, which is the general change named in the table.
 ## 7. Where it stands and what comes next
 
 As of 2026-12-30, stages 1 to 5 and 7 are finished, and of stage 6 the drawings of a chamber and of a law.
-The archive has 26 elections: ten of the Abgeordnetenhaus von Berlin, nine of the Landtag of
-Mecklenburg-Vorpommern, two of the Landtag of Sachsen-Anhalt and five of the House of Commons.
-All ten of Berlin and all five of the House of Commons can be run.
+The archive has 48 elections: ten of the Abgeordnetenhaus von Berlin, nine of the Landtag of
+Mecklenburg-Vorpommern, two of the Landtag of Sachsen-Anhalt, five of the House of Commons and
+the 21 of the Bundestag from 1949 to 2025, that of 2021 also as it stood after the repeat in
+parts of Berlin. All ten of Berlin and all five of the House of Commons can be run.
+The elections of the Bundestag and the 21 elections of a Bundeskanzler that followed them are
+on record only: no law of the Bund is built yet.
 The texts of its law before 2006 were found in part only, which its pages say row by row.
 
 The website still shows the first engine. Its `build.py`
