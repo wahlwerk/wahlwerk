@@ -79,7 +79,7 @@ divisions/<body>/<day>-<what>/
 of decision is found by), `subject` (what was voted on),
 `options` (everything a vote could be cast for; an abstention is always `abstain`), `candidates` (the options that can
 win), `secret` (true or false), optionally `[parties]` (the party of a candidate who is
-a person) and `[source]`. `ballots.csv` has the columns
+a person), `present` (per ballot, the members counted as present) and `[source]`. `ballots.csv` has the columns
 `ballot,option,count`, with the ballots numbered from 1 without a gap.
 A named vote has `choices.csv` instead of `ballots.csv`, with the columns
 `ballot,mandate,option` and one row per mandate and ballot; the counts are added up

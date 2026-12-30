@@ -22,6 +22,7 @@ __all__ = [
     "Division",
     "Hierarchy",
     "Mandate",
+    "Quorum",
     "Tally",
     "TallyRow",
     "UnitResult",
@@ -476,6 +477,9 @@ class Division:
     choices : tuple of Mapping of str to str
         For a named vote, per ballot, the option each mandate chose, by mandate id.
         Empty for a vote that is on record as counts only.
+    present : tuple of int
+        Per ballot, the members counted as present. Empty where nobody counted them,
+        which is the usual case.
     """
 
     body: str
@@ -488,6 +492,7 @@ class Division:
     is_secret: bool
     parties: Mapping[str, str] = field(default_factory=dict)
     choices: tuple[Mapping[str, str], ...] = ()
+    present: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.ballots:
@@ -503,6 +508,17 @@ class Division:
                 f"{len(self.choices)} ballots have choices on record, "
                 f"{len(self.ballots)} have counts"
             )
+        if self.present and len(self.present) != len(self.ballots):
+            raise InputError(
+                f"{len(self.present)} ballots have the members present on record, "
+                f"{len(self.ballots)} have counts"
+            )
+        for number, there in enumerate(self.present, start=1):
+            ballot = self.ballots[number - 1]
+            if there < sum(ballot.values()):
+                raise InputError(
+                    f"ballot {number}: {sum(ballot.values())} votes from {there} members present"
+                )
         for number, chosen in enumerate(self.choices, start=1):
             counted: dict[str, int] = {}
             for option in chosen.values():
@@ -519,6 +535,29 @@ class Division:
                         f"ballot {number}: {count} votes for {option!r}; the options are "
                         f"{list(self.options)} and a count is never negative"
                     )
+
+
+@dataclass(frozen=True)
+class Quorum:
+    """Whether enough members were there for the chamber to decide, and how that is known.
+
+    Parameters
+    ----------
+    is_met : bool
+        Whether the chamber could decide.
+    needed : int
+        The members that have to be present.
+    present : int or None
+        The members counted as present, ``None`` where nobody counted them.
+    known_from : str
+        What the answer rests on: ``count`` for members counted, ``votes`` where the
+        votes cast alone are enough, ``presumption`` where the law presumes it.
+    """
+
+    is_met: bool
+    needed: int
+    present: int | None
+    known_from: str
 
 
 @dataclass(frozen=True)
@@ -540,6 +579,9 @@ class Decision:
         ``votes_without_abstentions``.
     number_ballot : int
         The ballot this was decided in, counted from 1.
+    is_quorum_met : bool or None
+        Whether the chamber was able to decide, ``None`` where the rule does not ask.
+        Without a quorum nothing is reached, whatever the votes.
     """
 
     is_reached: bool
@@ -548,3 +590,4 @@ class Decision:
     votes_needed: int
     base: str
     number_ballot: int
+    is_quorum_met: bool | None = None

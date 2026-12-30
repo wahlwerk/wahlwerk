@@ -49,5 +49,6 @@ chamber -> caucuses -> motion -> division -> decision -> event
 | caucus | A group of mandates acting together. | [caucus.md](caucus.md) |
 | motion | What a chamber is asked to decide. | with stage 4 |
 | division | The votes of the mandates on one question. | [division.md](division.md) |
+| quorum | How many members have to be there to decide. | [quorum.md](quorum.md) |
 | decision | The outcome of a ballot under the majority the law asks for. | [decision.md](decision.md) |
 | event and timeline | What changes a body between two states: election, succession, dissolution. | with stage 4 |

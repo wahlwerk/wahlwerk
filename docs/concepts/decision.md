@@ -5,7 +5,10 @@ candidate won, with how many votes, how many were needed and what they were take
 
 ## Rules that always hold
 
-- A majority is more than the share of its base. Exactly half is not a majority.
+- A majority of one half is more than half of its base. Exactly half is not a majority.
+- A majority of two thirds is reached with exactly two thirds. The law sets which of the
+  two holds (`is_share_enough`).
+- Where the law asks for a [quorum](quorum.md), nothing is reached without one.
 - The base is named by the law: the members of the chamber, the votes cast, or the votes
   cast without the abstentions. A majority of the members counts an abstention like a
   no; a majority of the votes cast without abstentions does not count it at all.
@@ -25,7 +28,8 @@ term was ended, stops the run.
 ## In the code
 
 `wahlwerk.model.Decision`, made by `wahlwerk.rules.DecideByMajority` inside
-`RepeatBallots`, and by `DecideEndOfTerm` between ballots. The formula is `wahlwerk.calc.compute_majority_needed`.
+`RepeatBallots`, and by `DecideEndOfTerm` between ballots. The formulas are
+`wahlwerk.calc.compute_majority_needed` and `compute_share_needed`.
 
 ## In Germany
 

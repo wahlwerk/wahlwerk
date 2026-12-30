@@ -26,6 +26,7 @@ versions on the same day and is the same in both.
 | ballot | Art. 65 (2) S. 4 | If the term is not ended, a further ballot follows without delay. | `RepeatBallots(number_first=3, number_ballots=1)` | 2026-12-30 |
 | ballot | Art. 65 (2) S. 5 | Elected is who gets the majority of the votes cast. | `DecideByMajority(of="votes_without_abstentions")` | 2026-12-30 |
 | ballot | Art. 51 (1) S. 2, (1a) | Abstentions count as votes not cast, also in elections by the Landtag. | the same step | 2026-12-30 |
+| ballot | Art. 51 (2) | The Landtag has a quorum if more than half of its members are present, and keeps it until the lack is established. | `CheckQuorum(is_presumed=True)`, third ballot only | 2026-12-30 |
 
 ## Readings
 
@@ -39,6 +40,9 @@ versions on the same day and is the same in both.
 - A vote of "no" is a vote cast, an abstention is not (Art. 51 (1) S. 2, (1a)). The text
   does not say whether an invalid ballot paper is a vote cast; the votes on record had
   none.
+- The quorum is checked for the third ballot only. In the first two the winner has the
+  votes of more than half of the members, so a quorum was there; a ballot without a
+  winner is taken as recorded.
 - The vote on ending the term under Art. 65 (2) S. 3, 4 needs the majority of the
   members. Art. 60 (1) asks for two thirds of the members when the Landtag ends its
   term on its own motion; Art. 65 is read as the special rule.

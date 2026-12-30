@@ -46,6 +46,7 @@ from wahlwerk.model import (
     Division,
     Hierarchy,
     Mandate,
+    Quorum,
     Tally,
     UnitResult,
 )
@@ -58,8 +59,10 @@ __all__ = [
     "DIVISION",
     "DIVISION_END_OF_TERM",
     "NUMBER_BALLOT",
+    "QUORUM",
     "VOTES_BALLOT",
     "VOTES_BY_CAUCUS",
+    "CheckQuorum",
     "CountBallot",
     "CountBallotByCaucus",
     "DecideByMajority",
@@ -122,6 +125,7 @@ CHAMBER = Fact("chamber", Chamber, "The mandates of the body after the election.
 DIVISION = Fact("division", Division, "The recorded votes of the chamber on one question.")
 NUMBER_BALLOT = Fact("number_ballot", int, "The ballot that is being counted, from 1.")
 VOTES_BALLOT = Fact("votes_ballot", dict, "The votes per option in the ballot counted.")
+QUORUM = Fact("quorum", Quorum, "Whether enough members were there to decide.")
 DECISION = Fact("decision", Decision, "What the last ballot decided.")
 DIVISION_END_OF_TERM = Fact(
     "division_end_of_term",
@@ -726,14 +730,23 @@ def _compute_base(name: str, of: str, division: Division, votes: dict[str, int],
 
 
 def _decide(
-    division: Division, votes: dict[str, int], needed: int, *, base: str, number: int
+    division: Division,
+    votes: dict[str, int],
+    needed: int,
+    *,
+    base: str,
+    number: int,
+    is_quorum_met: bool | None = None,
 ) -> Decision:
-    """The decision of a ballot: the leading candidate wins with at least ``needed`` votes."""
+    """The decision of a ballot: the leading candidate wins with at least ``needed`` votes.
+
+    Without a quorum nobody wins.
+    """
     # only a candidate can win; votes against and abstentions are counted, not chosen
     standing = {name: votes[name] if name in votes else 0 for name in division.candidates}
     leading = calc.compute_leaders(standing)
     most = standing[leading[0]]
-    is_reached = most >= needed and len(leading) == 1
+    is_reached = most >= needed and len(leading) == 1 and is_quorum_met is not False
     return Decision(
         is_reached=is_reached,
         chosen=leading[0] if is_reached else None,
@@ -741,6 +754,7 @@ def _decide(
         votes_needed=needed,
         base=base,
         number_ballot=number,
+        is_quorum_met=is_quorum_met,
     )
 
 
@@ -809,8 +823,68 @@ class CountBallotByCaucus(Step):
 
 
 @dataclass(frozen=True, kw_only=True)
+class CheckQuorum(Step):
+    """Check that more than ``share`` of the members were there for the ballot.
+
+    Members counted as present settle it. Where nobody counted them, the votes cast
+    can prove that enough were there. If they do not, a law that presumes a quorum
+    until its lack is established lets the ballot stand.
+
+    Parameters
+    ----------
+    share : Fraction
+        The share of the members that has to be exceeded, e.g. ``Fraction(1, 2)``.
+    is_presumed : bool
+        Whether the law presumes a quorum until its lack is established.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If more members are recorded as present than the chamber has, or if nothing on
+        record shows a quorum and the law does not presume one.
+    """
+
+    share: Fraction
+    is_presumed: bool
+    phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (DIVISION, NUMBER_BALLOT, VOTES_BALLOT, CHAMBER)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (QUORUM,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        division = cast(Division, facts["division"])
+        number = cast(int, facts["number_ballot"])
+        size = cast(Chamber, facts["chamber"]).size
+        votes = _total(cast(dict[str, int], facts["votes_ballot"]))
+        needed = calc.compute_majority_needed(size, self.share)
+        if division.present:
+            present = division.present[number - 1]
+            if present > size:
+                raise StepError(
+                    f"{self.name}: ballot {number} records {present} members present, "
+                    f"the chamber has {size}"
+                )
+            return {"quorum": Quorum(present >= needed, needed, present, "count")}
+        if votes >= needed:
+            return {"quorum": Quorum(True, needed, None, "votes")}
+        if not self.is_presumed:
+            raise StepError(
+                f"{self.name}: ballot {number} has {votes} votes, {needed} members have to be "
+                "present, and the record does not say how many were"
+            )
+        return {"quorum": Quorum(True, needed, None, "presumption")}
+
+
+@dataclass(frozen=True, kw_only=True)
 class DecideByMajority(Step):
     """Decide the ballot: the leading candidate wins with more than ``share`` of the base.
+
+    With ``is_share_enough`` exactly the share is enough, as for two thirds.
 
     Parameters
     ----------
@@ -820,6 +894,12 @@ class DecideByMajority(Step):
         ``votes_without_abstentions`` where the law counts an abstention as no vote.
     share : Fraction
         The share that has to be exceeded, e.g. ``Fraction(1, 2)``.
+    is_share_enough : bool
+        Whether exactly the share is enough: yes for a majority of two thirds, no for
+        a majority of one half.
+    needs_quorum : bool
+        Whether nothing is decided without a quorum. :class:`CheckQuorum` then stands
+        before this step.
     provision : str or None
         The provision of the law this step follows.
 
@@ -831,6 +911,8 @@ class DecideByMajority(Step):
 
     of: str
     share: Fraction
+    is_share_enough: bool = False
+    needs_quorum: bool = False
     phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
 
     def __post_init__(self) -> None:
@@ -838,7 +920,8 @@ class DecideByMajority(Step):
             raise StepError(f"a majority is taken of one of {list(BASES)}, not of {self.of!r}")
 
     def get_reads(self) -> tuple[Fact, ...]:
-        return (DIVISION, NUMBER_BALLOT, VOTES_BALLOT, CHAMBER)
+        reads = (DIVISION, NUMBER_BALLOT, VOTES_BALLOT, CHAMBER)
+        return (*reads, QUORUM) if self.needs_quorum else reads
 
     def get_writes(self) -> tuple[Fact, ...]:
         return (DECISION,)
@@ -848,9 +931,19 @@ class DecideByMajority(Step):
         votes = cast(dict[str, int], facts["votes_ballot"])
         size = cast(Chamber, facts["chamber"]).size
         base = _compute_base(self.name, self.of, division, votes, size)
-        needed = calc.compute_majority_needed(base, self.share)
-        number = cast(int, facts["number_ballot"])
-        return {"decision": _decide(division, votes, needed, base=self.of, number=number)}
+        if self.is_share_enough:
+            needed = calc.compute_share_needed(base, self.share)
+        else:
+            needed = calc.compute_majority_needed(base, self.share)
+        decision = _decide(
+            division,
+            votes,
+            needed,
+            base=self.of,
+            number=cast(int, facts["number_ballot"]),
+            is_quorum_met=cast(Quorum, facts["quorum"]).is_met if self.needs_quorum else None,
+        )
+        return {"decision": decision}
 
 
 @dataclass(frozen=True, kw_only=True)

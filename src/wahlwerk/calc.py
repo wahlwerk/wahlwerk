@@ -15,6 +15,7 @@ __all__ = [
     "compute_largest_remainder",
     "compute_majority_first",
     "compute_majority_needed",
+    "compute_share_needed",
     "compute_votes_from_outside",
     "compute_passing_share",
     "compute_whole_seats",
@@ -150,6 +151,36 @@ def compute_majority_needed(base: int, share: Fraction = Fraction(1, 2)) -> int:
     if base < 0:
         raise ValueError(f"a majority cannot be taken of {base}")
     return int(base * share) + 1
+
+
+def compute_share_needed(base: int, share: Fraction) -> int:
+    """The fewest votes that are at least ``share`` of ``base``.
+
+    A majority of two thirds is reached with exactly two thirds, unlike a majority of
+    one half, which has to be exceeded (:func:`compute_majority_needed`).
+
+    Parameters
+    ----------
+    base : int
+        What the share is taken of: the members of a chamber, the votes cast.
+    share : Fraction
+        The share that has to be reached.
+
+    Returns
+    -------
+    int
+        The smallest whole number not below ``share * base``.
+
+    Examples
+    --------
+    >>> compute_share_needed(99, Fraction(2, 3))
+    66
+    >>> compute_share_needed(83, Fraction(2, 3))
+    56
+    """
+    if base < 0:
+        raise ValueError(f"a share cannot be taken of {base}")
+    return -(-base * share.numerator // share.denominator)
 
 
 def compute_votes_from_outside(votes: int, seats_own: int) -> int:

@@ -48,7 +48,7 @@ def test_the_third_ballot_is_decided_by_the_votes_cast_without_abstentions() -> 
     trace = run(election(FAILED, FAILED, {"x": 35, "y": 30, "abstain": 18}), end_of_term(20, 60))
     assert trace.get_fact("decision") == Decision(
         is_reached=True, chosen="x", votes=35, votes_needed=33,
-        base="votes_without_abstentions", number_ballot=3,
+        base="votes_without_abstentions", number_ballot=3, is_quorum_met=True,
     )  # fmt: skip
     assert trace.entries[-1].provision == "Art. 65 (2) S. 5; Art. 51 (1) S. 2, (1a)"
 

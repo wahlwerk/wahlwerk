@@ -333,6 +333,9 @@ def read_division(directory: str | Path) -> Division:
     is_secret = declared.get("secret")
     if not isinstance(is_secret, bool):
         raise InputError(f"{where}: 'secret' must be true or false, got {is_secret!r}")
+    present = declared.get("present", [])
+    if not isinstance(present, list) or not all(type(count) is int for count in present):
+        raise InputError(f"{where}: 'present' must be a list of whole numbers, got {present!r}")
     ballots: dict[int, dict[str, int]] = {}
     choices: dict[int, dict[str, str]] = {}
     path = root / "choices.csv"
@@ -374,6 +377,7 @@ def read_division(directory: str | Path) -> Division:
             is_secret=is_secret,
             parties={str(k): str(v) for k, v in _table(declared, "parties", where).items()},
             choices=tuple(choices[number] for number in sorted(choices)),
+            present=tuple(present),
         )
     except InputError as error:
         raise InputError(f"{root}: {error}") from error
@@ -395,6 +399,8 @@ def write_division(
         f"candidates = {_toml(list(division.candidates))}",
         f"secret = {_toml(division.is_secret)}",
     ]
+    if division.present:
+        lines.append(f"present = {_toml(list(division.present))}")
     for name, table in (("parties", division.parties), ("source", source or {})):
         if table:
             lines += ["", f"[{name}]", *(f"{key} = {_toml(value)}" for key, value in table.items())]

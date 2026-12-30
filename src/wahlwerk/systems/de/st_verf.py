@@ -1,10 +1,13 @@
-"""Verfassung des Landes Sachsen-Anhalt, Artikel 65: the election of the Ministerpräsident.
+"""Verfassung des Landes Sachsen-Anhalt: how the Landtag decides.
 
-The page of this rule, provision by provision, is ``docs/laws/de.st.verf.2020.art65.md``.
+Three rules of it are built, each a law object of its own, because each governs another
+matter. Every one has its page in ``docs/laws/``:
 
-Two ballots are decided by the majority of the members of the Landtag. If neither gives
-a result, the Landtag votes on ending the term early, and if it does not end it, a third
-ballot is decided by the majority of the votes cast.
+- Art. 51, a motion: a quorum, and the majority of the votes cast.
+- Art. 65, the election of the Ministerpräsident: two ballots by the majority of the
+  members; then the Landtag votes on ending the term early, and if it does not end it, a
+  third ballot is decided by the majority of the votes cast.
+- Art. 78, a change of the Verfassung: two thirds of the members.
 """
 
 from __future__ import annotations
@@ -17,29 +20,69 @@ from wahlwerk.rules import (
     CHAMBER,
     DIVISION,
     DIVISION_END_OF_TERM,
+    CheckQuorum,
     CountBallot,
     DecideByMajority,
     DecideEndOfTerm,
     RepeatBallots,
 )
 
-__all__ = ["VERF_2020_ART_65"]
+__all__ = ["VERF_2020_ART_51", "VERF_2020_ART_65", "VERF_2020_ART_78"]
 
 HALF = Fraction(1, 2)
+TWO_THIRDS = Fraction(2, 3)
+
+VERSION = (
+    "Verfassung des Landes Sachsen-Anhalt vom 16. Juli 1992 (GVBl. LSA S. 600), zuletzt "
+    "geändert durch Artikel 1 des Gesetzes vom 20. März 2020 (GVBl. LSA S. 64)"
+)
+SOURCE = (
+    "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
+    "Gesetze_8.WP/2022_07_Landesverfassung_LV.pdf"
+)
+
+# Art. 51 (2): more than half of the members, presumed until the lack is established.
+QUORUM_HALF = CheckQuorum(share=HALF, is_presumed=True, provision="Art. 51 (2)")
+
+VERF_2020_ART_51 = Law(
+    id="de.st.verf.2020.art51",
+    title="Verfassung des Landes Sachsen-Anhalt, Artikel 51: Abstimmungen",
+    body="de.st.landtag",
+    matter="motion",
+    version=VERSION,
+    source=SOURCE,
+    inputs=(CHAMBER, DIVISION),
+    protocol=(
+        Phase(
+            "ballot",
+            (
+                RepeatBallots(
+                    block=(
+                        CountBallot(provision="Art. 51 (1) S. 1"),
+                        QUORUM_HALF,
+                        DecideByMajority(
+                            of="votes_without_abstentions",
+                            share=HALF,
+                            needs_quorum=True,
+                            provision="Art. 51 (1) S. 1, 2",
+                        ),
+                    ),
+                    number_ballots=1,
+                    provision="Art. 51 (1) S. 1",
+                ),
+            ),
+        ),
+    ),
+)
+"""Art. 51: what holds for a decision of the Landtag unless another rule says otherwise."""
 
 VERF_2020_ART_65 = Law(
     id="de.st.verf.2020.art65",
     title="Verfassung des Landes Sachsen-Anhalt, Artikel 65: Bildung der Landesregierung",
     body="de.st.landtag",
     matter="election-of-head-of-government",
-    version=(
-        "Verfassung des Landes Sachsen-Anhalt vom 16. Juli 1992 (GVBl. LSA S. 600), zuletzt "
-        "geändert durch Artikel 1 des Gesetzes vom 20. März 2020 (GVBl. LSA S. 64)"
-    ),
-    source=(
-        "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
-        "Gesetze_8.WP/2022_07_Landesverfassung_LV.pdf"
-    ),
+    version=VERSION,
+    source=SOURCE,
     inputs=(CHAMBER, DIVISION, DIVISION_END_OF_TERM),
     protocol=(
         Phase(
@@ -58,9 +101,11 @@ VERF_2020_ART_65 = Law(
                 RepeatBallots(
                     block=(
                         CountBallot(provision="Art. 65 (1)"),
+                        QUORUM_HALF,
                         DecideByMajority(
                             of="votes_without_abstentions",
                             share=HALF,
+                            needs_quorum=True,
                             provision="Art. 65 (2) S. 5; Art. 51 (1) S. 2, (1a)",
                         ),
                     ),
@@ -73,3 +118,36 @@ VERF_2020_ART_65 = Law(
     ),
 )
 """Art. 65 as changed in 2020; the day it came into force is not on record."""
+
+VERF_2020_ART_78 = Law(
+    id="de.st.verf.2020.art78",
+    title="Verfassung des Landes Sachsen-Anhalt, Artikel 78: Verfassungsänderungen",
+    body="de.st.landtag",
+    matter="amendment-of-constitution",
+    version=VERSION,
+    source=SOURCE,
+    inputs=(CHAMBER, DIVISION),
+    protocol=(
+        Phase(
+            "ballot",
+            (
+                RepeatBallots(
+                    block=(
+                        CountBallot(provision="Art. 78 (2)"),
+                        QUORUM_HALF,
+                        DecideByMajority(
+                            of="members",
+                            share=TWO_THIRDS,
+                            is_share_enough=True,
+                            needs_quorum=True,
+                            provision="Art. 78 (2)",
+                        ),
+                    ),
+                    number_ballots=1,
+                    provision="Art. 78 (2)",
+                ),
+            ),
+        ),
+    ),
+)
+"""Art. 78 (2): a law that changes the Verfassung needs two thirds of the members."""
