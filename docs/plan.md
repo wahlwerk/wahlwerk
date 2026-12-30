@@ -175,7 +175,8 @@ Mecklenburg-Vorpommern and two of the Landtag of Sachsen-Anhalt. All ten of Berl
 The texts of its law before 2006 were found in part only, which its pages say row by row.
 
 The website still shows the first engine. Its `build.py`
-imports modules that no longer exist. The new site grows beside it in `web/` of `wahlwerk-site`.
+imports modules that no longer exist. The new site grows beside it in `web/` of `wahlwerk-site`
+and is not online yet.
 
 Order. 6a and 6b are done, and 6c has begun:
 
@@ -183,14 +184,16 @@ Order. 6a and 6b are done, and 6c has begun:
 | --- | --- | --- |
 | 6a. The drawing of a law (built 2026-12-30) | `draw_protocol` shows a protocol: its phases, its steps and the provision of each. | The drawing of each law on record lists the steps of its trace, in the same order. |
 | 6b. A plan for the site (agreed 2026-12-30, `PLAN.md` in `wahlwerk-site`) | One page on who reads it, which pages it has, and what each one shows. | The maintainer has agreed to it. |
-| 6c. The site on the trace (first page built 2026-12-30) | One election from the votes to the chamber, step by step, then all elections, the laws, the concepts with a demo each, and the formulas. | The site builds from this engine, and nothing in it imports the first one. |
-| 10a. Change one rule | A page on which a real election runs again with one number of its law changed, such as the threshold. It is a first part of stage 10 and does not need stage 8. | The page gives the seats that the same change gives in Python. |
+| 6c. The site on the trace (all sixteen elections built 2026-12-30) | One election from the votes to the chamber, step by step, then all elections, the laws, the concepts with a demo each, and the formulas. | The site builds from this engine, and nothing in it imports the first one. |
+| 10a. Change a law (built 2026-12-30) | A page on which a real election runs again with its law changed: a number, a step or a phase switched off, moved or added. The result stands beside the one as it was. | The page gives the seats that the same change gives in Python. |
 | 5 and 8. A second country | The law of Norway or Iceland, and seats in two directions. | As in the table above. |
 
 Stage 9 can be done at any time in between.
 
-The engine needs nothing but Python itself from version 3.11 on. It should therefore run in a
-browser through Pyodide, which has not been tried. Step 10a starts with that test.
+The engine needs nothing but Python itself from version 3.11 on, and it runs in a browser
+through Pyodide. Tried on 2026-12-30 with version 314.0.8: it starts in about two seconds on the
+machine of the maintainer, and one election takes 20 to 80 milliseconds. Votes of one's own, which
+stage 10 also asks for, are not built yet.
 
 Decided by the maintainer on 2026-12-30: the site is mainly for understanding, and also for
 using, with links to these docs. It is in English with a switch to German, and other languages

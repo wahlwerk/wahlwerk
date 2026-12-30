@@ -27,7 +27,7 @@ is kept by interregnum. Ties are reported by most of the libraries.
 | Biproportional apportionment | BAZI, proporz, votelib, interregnum, voting | Planned, stage 8 of [plan.md](plan.md). |
 | Ranked and approval ballots | pref_voting, VoteKit, abcvoting, votelib, interregnum | Planned, stage 9, as far as votelib has them. |
 | Polls and the chance of a majority | coalitions | Not planned. |
-| A user interface | BAZI, proporz (`run_app`), voting | Planned, stage 10: the engine in the browser, on the website. |
+| A user interface | BAZI, proporz (`run_app`), voting | Begun, stage 10: on the website (not online yet) the engine runs in the browser and a law can be changed. Votes of one's own are planned. |
 | A release on PyPI, CRAN or opam | All but BAZI, voting and *One Vote, Several Parliaments* | Installs from its source, no release yet. |
 | More countries | interregnum has tutorials for several, votelib tests for five | One country so far. |
 
