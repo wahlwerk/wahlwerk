@@ -1,7 +1,8 @@
 # Event
 
-An event changes who sits in a chamber between two elections: a member leaves, and
-another person may follow. A law says who.
+An event changes a chamber between two elections. A member leaves, and another person may
+follow; or members join or leave a [caucus](caucus.md). A law says who follows and who may
+join. This page is about leaving and following.
 
 ## Rules that always hold
 
@@ -13,7 +14,7 @@ another person may follow. A law says who.
   with the reason, and is off the list like the successor.
 - A list that is used up is not the same as a list that is not on record. The first
   leaves the seat vacant, the second stops the run.
-- A successor is in no caucus until one is recorded.
+- A successor is in no caucus until he or she joins one, which is an event of its own.
 
 ## In the code
 

@@ -1,8 +1,9 @@
 """Verfassung des Landes Sachsen-Anhalt: how the Landtag decides.
 
-Three rules of it are built, each a law object of its own, because each governs another
-matter. Every one has its page in ``docs/laws/``:
+The rules of it that are built are each a law object of its own, because each governs
+another matter. Every one has its page in ``docs/laws/``:
 
+- Art. 47, the Fraktionen: who may form one, and who may join.
 - Art. 51, a motion: a quorum, and the majority of the votes cast.
 - Art. 65, the election of the Ministerpräsident: two ballots by the majority of the
   members; then the Landtag votes on ending the term early, and if it does not end it, a
@@ -17,17 +18,22 @@ from fractions import Fraction
 from wahlwerk.engine import Phase
 from wahlwerk.law import Law
 from wahlwerk.rules import (
+    CAUCUS_MATTER,
     CHAMBER,
+    CHANGE_OF_CAUCUS,
     DIVISION,
     DIVISION_END_OF_TERM,
+    SIZE_CAUCUS,
     CheckQuorum,
     CountBallot,
     DecideByMajority,
     DecideEndOfTerm,
+    MoveToCaucus,
     RepeatBallots,
+    get_counts_fact,
 )
 
-__all__ = ["VERF_2020_ART_51", "VERF_2020_ART_65", "VERF_2020_ART_78"]
+__all__ = ["VERF_2020_ART_47", "VERF_2020_ART_51", "VERF_2020_ART_65", "VERF_2020_ART_78"]
 
 VERSION_2020 = (
     "Verfassung des Landes Sachsen-Anhalt vom 16. Juli 1992 (GVBl. LSA S. 600), zuletzt "
@@ -37,6 +43,34 @@ SOURCE_2020 = (
     "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
     "Gesetze_8.WP/2022_07_Landesverfassung_LV.pdf"
 )
+
+VERF_2020_ART_47 = Law(
+    id="de.st.verf.2020.art47",
+    title="Verfassung des Landes Sachsen-Anhalt, Artikel 47: Fraktionen",
+    body="de.st.landtag",
+    matter=CAUCUS_MATTER,
+    version=VERSION_2020,
+    source=SOURCE_2020,
+    inputs=(
+        CHAMBER,
+        CHANGE_OF_CAUCUS,
+        get_counts_fact("zweitstimme", "land", "eligible party"),
+        SIZE_CAUCUS,
+    ),
+    protocol=(
+        Phase(
+            "caucus",
+            (
+                MoveToCaucus(
+                    section="zweitstimme",
+                    level="land",
+                    provision="Art. 47 (1) S. 1; Sec. 2 (1), (3) GO.LT; Sec. 35 (8a) LWG",
+                ),
+            ),
+        ),
+    ),
+)
+"""Art. 47 (1), with the rules of procedure and the size the LWG measures."""
 
 # Art. 51 (2): more than half of the members, presumed until the lack is established.
 QUORUM = CheckQuorum(share=Fraction(1, 2), is_presumed=True, provision="Art. 51 (2)")

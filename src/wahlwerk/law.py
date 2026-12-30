@@ -8,14 +8,21 @@ from dataclasses import dataclass, fields, replace
 from datetime import date
 
 from wahlwerk.engine import Loop, Phase, Step, check_protocol, get_steps_with_phase, run_protocol
-from wahlwerk.errors import LawError
+from wahlwerk.errors import LawError, MissingFactError
 from wahlwerk.facts import Fact
 from wahlwerk.io import Term
-from wahlwerk.rules import CHAMBER, EVENT, RESERVES, SUCCESSION_MATTER
+from wahlwerk.model import CaucusChange, Departure
+from wahlwerk.rules import CAUCUS_MATTER, SUCCESSION_MATTER
 from wahlwerk.timeline import Timeline
 from wahlwerk.trace import Trace
 
 __all__ = ["Law", "LawRegistry"]
+
+MATTER_BY_EVENT: Mapping[type, str] = {
+    Departure: SUCCESSION_MATTER,
+    CaucusChange: CAUCUS_MATTER,
+}
+"""Per kind of event, the matter its law is found by."""
 
 # A key such as ``de.st.lwg.2021``: lower-case parts joined by dots.
 _KEY = re.compile(r"^[a-z][a-z0-9]*(\.[a-z0-9][a-z0-9_-]*)+$")
@@ -229,7 +236,10 @@ class LawRegistry:
         return found[0]
 
     def run_term(self, term: Term, election: Trace) -> Timeline:
-        """Run every departure of a term, each under the law in force on its day.
+        """Run every event of a term, each under the law in force on its day.
+
+        A law gets what it reads: the event, the chamber as it stands, and what the
+        record or an earlier run holds, the election first.
 
         Parameters
         ----------
@@ -242,16 +252,26 @@ class LawRegistry:
         -------
         Timeline
             The chamber from day to day.
+
+        Raises
+        ------
+        MissingFactError
+            If a law reads something that neither the record nor an earlier run holds.
         """
         timeline = Timeline(term.body, term.day_first_met, election, term.holders)
-        reserves: object = term.reserves
-        for departure in term.departures:
-            law = self.get_in_force(term.body, departure.day, matter=SUCCESSION_MATTER)
-            last = timeline.states[-1]
+        recorded: dict[str, object] = {"reserves": term.reserves}
+        for event in term.get_events():
+            law = self.get_in_force(term.body, event.day, matter=MATTER_BY_EVENT[type(event)])
+            known = {**recorded, **timeline.facts, "event": event}
+            missing = [fact.name for fact in law.inputs if fact.name not in known]
+            if missing:
+                raise MissingFactError(
+                    f"law {law.id!r} reads {missing} for the event of {event.day}, which neither "
+                    f"the record of the term nor an earlier run holds"
+                )
             trace = law.run(
-                {CHAMBER: last.chamber, EVENT: departure, RESERVES: reserves},
-                origins={"chamber": last.trace},
+                {fact: known[fact.name] for fact in law.inputs},
+                origins={"chamber": timeline.states[-1].trace},
             )
             timeline.add(trace)
-            reserves = trace.get_fact("reserves")  # who followed is off the list
         return timeline

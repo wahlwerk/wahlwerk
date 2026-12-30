@@ -8,14 +8,14 @@ election formed, and the chamber after each [event](event.md).
 - The first state is the run of the election, from the day the body first met.
 - Every later state is the run of one event, and it starts from the state before it.
 - The days never go back. Several events can fall on one day; the last one counts.
-- What one run hands on, such as the persons who can still follow, the next one starts
-  from. Other values are refused.
+- What the runs leave behind, such as who passed the threshold and who can still follow,
+  the next one starts from. Other values are refused.
 - A vote is held by the chamber of its day, and leads back through every event to the
   election and its tally.
 
 ## In the code
 
-`wahlwerk.timeline.Timeline`, with `add`, `states` and `get_state(day)`. A run is given
+`wahlwerk.timeline.Timeline`, with `add`, `states`, `facts` and `get_state(day)`. A run is given
 the last run as the origin of its chamber:
 
 ```python
@@ -28,18 +28,19 @@ timeline.add(trace)
 ```
 
 For a term in the archive ([format](../bundle.md)) one call does all of it, each
-departure under the law of its day:
+event under the law of its day:
 
 ```python
 timeline = LAWS.run_term(read_term(folder), election)
 timeline.get_state(date(2021, 10, 6)).chamber.vacant
+timeline.get_state(date(2025, 1, 1)).chamber.get_seats_by_caucus()
 ```
 
 `states` holds one state per run, with the seat filled again. `get_state(day)` also knows
 the days on which a seat was still vacant. Tested on the 8th Landtag of Sachsen-Anhalt
 (`tests/golden/test_de_st_landtag_term_2021.py`).
 
-The end of a term is not an event yet, and who joins or leaves a caucus is not recorded.
+The end of a term is not an event yet.
 
 ## In Germany
 

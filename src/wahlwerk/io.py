@@ -18,6 +18,7 @@ from pathlib import Path
 
 from wahlwerk.errors import InputError
 from wahlwerk.model import (
+    CaucusChange,
     Departure,
     Division,
     Hierarchy,
@@ -57,6 +58,7 @@ BALLOT_COLUMNS = ("ballot", "option", "count")
 CHOICE_COLUMNS = ("ballot", "mandate", "option")
 HOLDER_COLUMNS = ("mandate", "holder")
 DEPARTURE_COLUMNS = ("day", "mandate", "reason", "day_followed")
+CAUCUS_COLUMNS = ("day", "mandate", "caucus")
 RESERVE_COLUMNS = ("party", "name", "left_party_on", "out_because")
 
 SOURCE_FIELDS = ("publisher", "title", "url", "licence", "retrieved", "sha256")
@@ -544,6 +546,9 @@ class Term:
         up is empty; a party whose list is not on record is missing.
     source : Mapping of str to object
         Where the data comes from.
+    caucus_changes : tuple of CaucusChange
+        Who joined or left a caucus, in the order of the days. The caucuses the chamber
+        began with are changes of the day it first met. Empty if nothing is on record.
     """
 
     body: str
@@ -553,6 +558,7 @@ class Term:
     departures: tuple[Departure, ...]
     reserves: Mapping[str, ReserveList]
     source: Mapping[str, object] = field(default_factory=dict)
+    caucus_changes: tuple[CaucusChange, ...] = ()
 
     def __post_init__(self) -> None:
         if self.day_first_met < self.day_election:
@@ -560,12 +566,24 @@ class Term:
                 f"the chamber first met on {self.day_first_met}, before it was elected on "
                 f"{self.day_election}"
             )
-        days = [departure.day for departure in self.departures]
-        if days != sorted(days) or (days and days[0] < self.day_first_met):
-            raise InputError(
-                "the departures are listed in the order of their days and none lies before "
-                f"the first meeting on {self.day_first_met}"
-            )
+        for what, days in (
+            ("departures", [departure.day for departure in self.departures]),
+            ("changes of caucus", [change.day for change in self.caucus_changes]),
+        ):
+            if days != sorted(days) or (days and days[0] < self.day_first_met):
+                raise InputError(
+                    f"the {what} are listed in the order of their days and none lies before "
+                    f"the first meeting on {self.day_first_met}"
+                )
+
+    def get_events(self) -> tuple[Departure | CaucusChange, ...]:
+        """Everything that changed the chamber, in order.
+
+        On one day a departure comes first, because the successor may join a caucus on
+        the same day.
+        """
+        events: list[Departure | CaucusChange] = [*self.departures, *self.caucus_changes]
+        return tuple(sorted(events, key=lambda event: event.day))
 
 
 def read_term(directory: str | Path) -> Term:
@@ -573,8 +591,9 @@ def read_term(directory: str | Path) -> Term:
 
     The folder holds ``term.toml`` (body, election, first_met, lists, the nominations and
     the source), ``holders.csv`` with the columns ``mandate,holder``, ``departures.csv``
-    with ``day,mandate,reason,day_followed`` and ``reserves.csv`` with
-    ``party,name,left_party_on,out_because``.
+    with ``day,mandate,reason,day_followed``, ``reserves.csv`` with
+    ``party,name,left_party_on,out_because`` and ``caucuses.csv`` with
+    ``day,mandate,caucus``.
 
     Raises
     ------
@@ -624,6 +643,18 @@ def read_term(directory: str | Path) -> Term:
             raise InputError(f"{path}, row {number}: {name!r} is listed twice for {party!r}")
         persons[party].append(Reserve(name, _cell_day(left, path, number), out_because or None))
 
+    # the rows of one day and one caucus are one change
+    joined: dict[tuple[date, str | None], set[str]] = {}
+    path = root / "caucuses.csv"
+    for number, (day, mandate, caucus) in _rows(path, CAUCUS_COLUMNS):
+        changed_on = _cell_day(day, path, number)
+        if changed_on is None or not mandate:
+            raise InputError(f"{path}, row {number}: day and mandate must be given")
+        members = joined.setdefault((changed_on, caucus or None), set())
+        if mandate in members:
+            raise InputError(f"{path}, row {number}: {mandate!r} is listed twice")
+        members.add(mandate)
+
     day_election = _day(declared, where, "election")
     nominations = _table(declared, "nominations", where)
     unknown = sorted(set(nominations) - set(persons))
@@ -645,6 +676,10 @@ def read_term(directory: str | Path) -> Term:
                 for party, reserves in persons.items()
             },
             source=source,
+            caucus_changes=tuple(
+                CaucusChange(changed_on, caucus, frozenset(members))
+                for (changed_on, caucus), members in joined.items()
+            ),
         )
     except InputError as error:
         if str(error).startswith(str(root)):
@@ -697,5 +732,14 @@ def write_term(term: Term, directory: str | Path) -> None:
             (party, person.name, person.left_party_on or "", person.out_because or "")
             for party, reserve_list in term.reserves.items()
             for person in reserve_list.reserves
+        ),
+    )
+    _write_csv(
+        root / "caucuses.csv",
+        CAUCUS_COLUMNS,
+        (
+            (change.day, mandate, change.caucus or "")
+            for change in term.caucus_changes
+            for mandate in sorted(change.mandates)
         ),
     )

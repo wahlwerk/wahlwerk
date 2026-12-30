@@ -24,10 +24,12 @@ A vote in a chamber has one phase:
     Counting the votes of a ballot and deciding by the majority the law asks for,
     ballot after ballot.
 
-A change of the members between two elections has one phase:
+A change in a chamber between two elections has one phase:
 
 ``succession``
     A member leaves, the seat becomes vacant, and the next person of the list takes it.
+``caucus``
+    Members form a caucus, join one or leave it.
 """
 
 from __future__ import annotations
@@ -46,6 +48,7 @@ from wahlwerk.io import Bundle
 from wahlwerk.model import (
     ABSTAIN,
     VOTES,
+    CaucusChange,
     Chamber,
     Counts,
     Decision,
@@ -63,7 +66,9 @@ from wahlwerk.model import (
 
 __all__ = [
     "SIZE_CAUCUS",
+    "CAUCUS_MATTER",
     "CHAMBER",
+    "CHANGE_OF_CAUCUS",
     "DECISION",
     "DECISION_END_OF_TERM",
     "DIVISION",
@@ -102,6 +107,7 @@ __all__ = [
     "ElectOnePerUnit",
     "FillFromReserve",
     "FormChamber",
+    "MoveToCaucus",
     "RaiseByOverhang",
     "RaiseChamberSize",
     "RaiseUntilBalanced",
@@ -165,6 +171,10 @@ EVENT = Fact("event", Departure, "What changes the chamber on a day: a member le
 RESERVES = Fact("reserves", dict, "Per party, the persons of its list who can still follow.")
 SUCCESSION = Fact("succession", Succession, "Who took the vacant seat, and who was passed over.")
 SUCCESSION_MATTER = "succession"
+CHANGE_OF_CAUCUS = Fact(
+    "event", CaucusChange, "What changes the chamber on a day: members join or leave a caucus."
+)
+CAUCUS_MATTER = "caucus"
 """The matter of every law that says who follows a member who leaves."""
 VOTES_BY_CAUCUS = Fact(
     "votes_by_caucus", dict, "Per caucus, the votes per option in the ballot counted."
@@ -1259,3 +1269,70 @@ class FillFromReserve(Step):
             "reserves": {**lists, mandate.party: left},
             "succession": Succession(mandate.id, successor, passed_over),
         }
+
+
+# ----------------------------------------------------------------------
+# caucus: who acts together
+# ----------------------------------------------------------------------
+@dataclass(frozen=True, kw_only=True)
+class MoveToCaucus(Step):
+    """Carry out what members declare: they form a caucus, join one, or leave theirs.
+
+    A caucus is one of a party, and its key is the key of the party. The party must have
+    passed the threshold of the election, whoever joins must have been elected for it,
+    and a caucus that is formed needs the size of ``size_caucus``. Leaving is free. A
+    caucus that has become smaller than that size stays one.
+
+    Parameters
+    ----------
+    section, level : str
+        Where the election applied its threshold: the vote on the paper and the level.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If the caucus is not allowed. Also if a member was elected for another party or
+        for none: he or she may belong to the party now, but that is not on record.
+    """
+
+    section: str
+    level: str
+    phases: ClassVar[frozenset[str] | None] = frozenset({"caucus"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        eligible = get_counts_fact(self.section, self.level, "eligible party")
+        return (CHAMBER, CHANGE_OF_CAUCUS, eligible, SIZE_CAUCUS)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (CHAMBER,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        chamber = cast(Chamber, facts["chamber"])
+        change = cast(CaucusChange, facts["event"])
+        moved = chamber.with_caucus(change.caucus, change.mandates)
+        if change.caucus is None:
+            return {"chamber": moved}
+
+        eligible = cast(Counts, facts[self.get_reads()[2].name]).compute_column_totals()
+        if change.caucus not in eligible:
+            raise StepError(
+                f"{self.name}: no caucus of {change.caucus!r}, which did not pass the "
+                f"threshold; those that did are {sorted(eligible)}"
+            )
+        others = sorted(m for m in change.mandates if chamber.get_mandate(m).party != change.caucus)
+        if others:
+            raise StepError(
+                f"{self.name}: {others[:3]} were not elected for {change.caucus!r}, and "
+                "whether they belong to that party now is not on record"
+            )
+        # the size is asked for when the caucus is formed, not when somebody joins later
+        is_new = change.caucus not in {caucus.id for caucus in chamber.caucuses}
+        size = cast(int, facts["size_caucus"])
+        if is_new and len(change.mandates) < size:
+            raise StepError(
+                f"{self.name}: a caucus needs {size} members, "
+                f"{change.caucus!r} would have {len(change.mandates)}"
+            )
+        return {"chamber": moved}

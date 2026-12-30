@@ -204,7 +204,7 @@ def test_a_timeline_only_goes_forward_and_from_its_last_state(election: Trace) -
     with pytest.raises(InputError, match="lies before the last state"):
         timeline.add(early)
     # the successor of the first event is off the list, so the old list is refused
-    with pytest.raises(InputError, match=r"other \['reserves'\] than the last run left"):
+    with pytest.raises(InputError, match=r"other \['reserves'\] than the runs before left"):
         timeline.add(run_departure(timeline, date(2026, 11, 9), "list.spd.002", first))
     left = timeline.states[-1].trace.get_fact("reserves")
     assert isinstance(left, dict)

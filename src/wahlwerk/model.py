@@ -16,6 +16,7 @@ __all__ = [
     "ABSTAIN",
     "VOTES",
     "Caucus",
+    "CaucusChange",
     "Chamber",
     "Counts",
     "Decision",
@@ -554,6 +555,34 @@ class Chamber:
         caucuses = tuple(Caucus(party, frozenset(ids)) for party, ids in groups.items())
         return replace(self, caucuses=caucuses)
 
+    def with_caucus(self, caucus: str | None, mandates: frozenset[str]) -> Chamber:
+        """A copy in which these mandates are in ``caucus``, or in none if it is ``None``.
+
+        They leave the caucus they were in. A caucus that does not exist yet is formed,
+        and one that nobody is left in is gone.
+
+        Raises
+        ------
+        InputError
+            If no mandate is given, or one is unknown, vacant or in that caucus already.
+        """
+        wrong = sorted(
+            mandate_id
+            for mandate_id in mandates
+            if self.get_caucus_of(mandate_id) == caucus or mandate_id in self.vacant
+        )
+        if not mandates or wrong:
+            raise InputError(
+                f"the mandates that change to caucus {caucus!r} are held and not in it yet; "
+                f"these are not: {wrong[:3]}"
+            )
+        members = {c.id: c.mandates - mandates for c in self.caucuses}
+        if caucus is not None:
+            members[caucus] = mandates | (members[caucus] if caucus in members else frozenset())
+        return replace(
+            self, caucuses=tuple(Caucus(key, ids) for key, ids in members.items() if ids)
+        )
+
     def with_vacancy(self, mandate_id: str) -> Chamber:
         """A copy in which nobody holds this mandate. It leaves its caucus."""
         if self.get_mandate(mandate_id).id in self.vacant:
@@ -615,6 +644,27 @@ class Departure:
                 f"mandate {self.mandate!r}: the successor follows on {self.day_followed}, "
                 f"before the member leaves on {self.day}"
             )
+
+
+@dataclass(frozen=True)
+class CaucusChange:
+    """Members join a caucus, or leave theirs and join none.
+
+    That a caucus is formed is the same event: its first members join it.
+
+    Parameters
+    ----------
+    day : date
+        The first day the change counts.
+    caucus : str or None
+        The key of the caucus they are in from then on, ``None`` if they are in none.
+    mandates : frozenset of str
+        The ids of their mandates.
+    """
+
+    day: date
+    caucus: str | None
+    mandates: frozenset[str]
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from wahlwerk.errors import InputError
-from wahlwerk.model import Chamber, Departure
+from wahlwerk.model import CaucusChange, Chamber, Departure
 from wahlwerk.trace import Trace
 
 __all__ = ["State", "Timeline"]
@@ -69,6 +69,16 @@ class Timeline:
         chamber = _get_chamber(election, day).with_holders(holders or {})
         self._states: list[State] = [State(day, election, chamber)]
         self._departures: list[Departure] = []
+        self._facts: dict[str, object] = {**election.get_state(), "chamber": chamber}
+
+    @property
+    def facts(self) -> Mapping[str, object]:
+        """Everything the runs so far have left, by name, with the chamber as it is now.
+
+        A law that needs more than the event finds it here: who passed the threshold of
+        the election, or who can still follow.
+        """
+        return dict(self._facts)
 
     @property
     def states(self) -> tuple[State, ...]:
@@ -89,28 +99,28 @@ class Timeline:
         Raises
         ------
         InputError
-            If the run has no event, the event lies before the last state, or the run
-            does not start from the last state.
+            If the run has no event, the event lies before the last state or concerns a
+            vacant seat, or the run does not start from the last state.
         """
         last = self._states[-1]
         event = trace.get_state(-1).get("event")
-        if not isinstance(event, Departure):
+        if not isinstance(event, Departure | CaucusChange):
             raise InputError(f"a run on a timeline starts from an event, got {event!r}")
         if event.day < last.day:
             raise InputError(
                 f"the event of {event.day} lies before the last state, which began on {last.day}"
             )
-        if event.mandate in self.get_state(event.day).chamber.vacant:
-            raise InputError(
-                f"mandate {event.mandate!r} is vacant on {event.day}, nobody leaves it"
-            )
+        concerned = {event.mandate} if isinstance(event, Departure) else event.mandates
+        vacant = sorted(concerned & self.get_state(event.day).chamber.vacant)
+        if vacant:
+            raise InputError(f"on {event.day} nobody holds the mandates {vacant[:3]}")
         if trace.get_origin("chamber") is not last.trace:
             raise InputError(
                 f"the run for {event.day} does not start from the chamber of {last.day}; "
                 "give the last run as the origin of the chamber"
             )
-        # what the last run knew and this one starts from must be the same
-        known, given = {**last.trace.get_state(), "chamber": last.chamber}, trace.get_state(-1)
+        # what the runs before left and this one starts from must be the same
+        known, given = self._facts, trace.get_state(-1)
         changed = sorted(
             name
             for name in given
@@ -118,11 +128,13 @@ class Timeline:
         )
         if changed:
             raise InputError(
-                f"the run for {event.day} starts from other {changed} than the last run left"
+                f"the run for {event.day} starts from other {changed} than the runs before left"
             )
         state = State(event.day, trace, _get_chamber(trace, event.day))
         self._states.append(state)
-        self._departures.append(event)
+        self._facts.update(trace.get_state())
+        if isinstance(event, Departure):
+            self._departures.append(event)
         return state
 
     def get_state(self, on: date) -> State:
@@ -142,7 +154,9 @@ class Timeline:
                 f"the timeline of {self.body!r} begins on {self._states[0].day}, not by {on}"
             )
         chamber = found[-1].chamber
-        for departure in self._departures[: len(found) - 1]:
+        for departure in self._departures:
+            if departure.day > on:
+                break
             waits = departure.day_followed is not None and on < departure.day_followed
             # a seat nobody follows into is vacant already
             if waits and departure.mandate not in chamber.vacant:

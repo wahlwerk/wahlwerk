@@ -119,6 +119,7 @@ terms/<body>/<day of the election>/
   holders.csv        mandate,holder
   departures.csv     day,mandate,reason,day_followed
   reserves.csv       party,name,left_party_on,out_because
+  caucuses.csv       day,mandate,caucus
   official/          optional: who followed, as published
 ```
 
@@ -134,6 +135,10 @@ terms/<body>/<day of the election>/
 - `reserves.csv` holds the persons who can follow, in the order of their list.
   `out_because` says why somebody can no longer follow. A party in `lists` without a row
   has a used-up list.
+- `caucuses.csv` has one row per mandate that joins a caucus or leaves one, in the order of
+  the days. `caucus` is empty for who is in none from then on. The caucuses the chamber
+  began with are rows of the day it first met. A file with only its header says that
+  nothing is on record.
 - Who followed is not part of the record that is read: the law says it and the run works
   it out. The published answer lies in `official/`.
 

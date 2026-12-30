@@ -5,6 +5,7 @@ The council, its members and every departure are invented.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from wahlwerk import StepError, Trace
 from wahlwerk.errors import InputError
 from wahlwerk.io import Term, read_term, write_term
 from wahlwerk.law import LawRegistry
-from wahlwerk.model import Chamber, Departure, Mandate, Reserve, ReserveList
+from wahlwerk.model import CaucusChange, Chamber, Departure, Mandate, Reserve, ReserveList
 from wahlwerk.systems.de import LWG_2021_SEC_40, LWG_2025_SEC_40
 
 BODY = "de.st.landtag"
@@ -56,7 +57,12 @@ LATE = Departure(date(2025, 3, 3), "list.b.001", "resignation")
 
 
 def test_a_term_reads_back_as_it_was_written(tmp_path: Path) -> None:
-    term = make_term(FIRST, SECOND, LATE)
+    changes = (
+        CaucusChange(MET, "a", frozenset(SEATS[:2])),
+        CaucusChange(MET, None, frozenset({"list.b.001"})),
+        CaucusChange(date(2024, 9, 1), None, frozenset({"list.a.001"})),
+    )
+    term = replace(make_term(FIRST, SECOND, LATE), caucus_changes=changes)
     write_term(term, tmp_path)
     assert read_term(tmp_path) == term
 
@@ -95,7 +101,7 @@ def test_a_missing_day_of_nomination_stops_only_a_run_that_needs_it() -> None:
 
 def test_nobody_leaves_a_seat_that_is_still_vacant() -> None:
     again = Departure(date(2024, 9, 10), "list.a.001", "death")
-    with pytest.raises(InputError, match="is vacant on 2024-09-10"):
+    with pytest.raises(InputError, match="on 2024-09-10 nobody holds"):
         LAWS.run_term(make_term(FIRST, again), run_election())
 
 

@@ -29,12 +29,13 @@ the id of the `Law` object in the code.
 | Law | Body | State |
 | --- | --- | --- |
 | [de.st.lwg.2021](de.st.lwg.2021.md) | Landtag of Sachsen-Anhalt | Built, two elections reproduced. Text read on 2026-12-30. |
-| [de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md) | Landtag of Sachsen-Anhalt, who follows a member who leaves, until 20 February 2025 | Built, no departure on record. Text read on 2026-12-30. |
-| [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md) | The same, since 21 February 2025 | Built, no departure on record. Text read on 2026-12-30. |
+| [de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md) | Landtag of Sachsen-Anhalt, who follows a member who leaves, until 20 February 2025 | Built, five changes reproduced. Text read on 2026-12-30. |
+| [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md) | The same, since 21 February 2025 | Built, three changes reproduced. Text read on 2026-12-30. |
 | [de.mv.lkwg.2011](de.mv.lkwg.2011.md) | Landtag of Mecklenburg-Vorpommern | Built, four elections reproduced. Text read on 2026-12-30; the versions for 2011 and 2016 not. |
 | [de.st.verf.2020.art65](de.st.verf.2020.art65.md) | Landtag of Sachsen-Anhalt, election of the Ministerpräsident | Built, two votes reproduced; the third ballot has no vote on record. Text read on 2026-12-30. |
-| [de.st.verf.2020.art51](de.st.verf.2020.art51.md) | Landtag of Sachsen-Anhalt, a motion | Built, no vote on record. Text read on 2026-12-30. |
-| [de.st.verf.2020.art78](de.st.verf.2020.art78.md) | Landtag of Sachsen-Anhalt, a change of the Verfassung | Built, no vote on record. Text read on 2026-12-30. |
+| [de.st.verf.2020.art47](de.st.verf.2020.art47.md) | Landtag of Sachsen-Anhalt, who forms a Fraktion and who joins | Built, the Fraktionen of the 8th Landtag reproduced. Text read on 2026-12-30. |
+| [de.st.verf.2020.art51](de.st.verf.2020.art51.md) | Landtag of Sachsen-Anhalt, a motion | Built, one vote reproduced. Text read on 2026-12-30. |
+| [de.st.verf.2020.art78](de.st.verf.2020.art78.md) | Landtag of Sachsen-Anhalt, a change of the Verfassung | Built, one vote reproduced. Text read on 2026-12-30. |
 | de.st.lwg.2016 | Landtag of Sachsen-Anhalt | Note in `.github-private/notes/laws/`, no code. |
 | de.mv.lwg.1994 | Landtag of Mecklenburg-Vorpommern | Note in `.github-private/notes/laws/`, text missing. |
 
@@ -44,6 +45,7 @@ the id of the `Law` object in the code.
 | --- | --- | --- | --- | --- |
 | de.bund.gg | GG | Grundgesetz für die Bundesrepublik Deutschland | the version in force on the day of what is cited | https://www.gesetze-im-internet.de/gg/ |
 | de.mv.verf.2025 | Verf. M-V | Verfassung des Landes Mecklenburg-Vorpommern | Stand: Siebte Änderung, in Kraft am 21. Februar 2025 | file recorded in wahlwerk-data, address not on record |
+| de.st.golt.2021 | GO.LT | Geschäftsordnung des Landtages von Sachsen-Anhalt | vom 6. Juli 2021 (Drs. 8/15), zuletzt geändert am 21. April 2023 (GVBl. LSA S. 208), printed as Drs. 8/2558 | https://www.landtag.sachsen-anhalt.de/fileadmin/files/drs/wp8/drs/d2558vun.pdf |
 | de.st.golt.2026 | GO.LT | Geschäftsordnung des Landtages von Sachsen-Anhalt | vom 6. Oktober 2026 (Drs. 9/17), zuletzt geändert am 6. Oktober 2026 (Drs. 9/18), printed as Drs. 9/48 | https://padoka.landtag.sachsen-anhalt.de/files/drs/wp9/drs/d0048vun.pdf |
 | de.bund.gobt | GO-BT | Geschäftsordnung des Deutschen Bundestages | the version in force on the day of what is cited | https://www.gesetze-im-internet.de/btgo_1980/ |
 
