@@ -19,15 +19,27 @@ election formed, and the chamber after each [event](event.md).
 the last run as the origin of its chamber:
 
 ```python
-state = timeline.get_state(day)
+last = timeline.states[-1]
 trace = law.run(
-    {CHAMBER: state.chamber, EVENT: departure, RESERVES: reserves},
-    origins={"chamber": state.trace},
+    {CHAMBER: last.chamber, EVENT: departure, RESERVES: reserves},
+    origins={"chamber": last.trace},
 )
 timeline.add(trace)
 ```
 
-The end of a term is not an event yet, and events have no file format in the archive.
+For a term in the archive ([format](../bundle.md)) one call does all of it, each
+departure under the law of its day:
+
+```python
+timeline = LAWS.run_term(read_term(folder), election)
+timeline.get_state(date(2021, 10, 6)).chamber.vacant
+```
+
+`states` holds one state per run, with the seat filled again. `get_state(day)` also knows
+the days on which a seat was still vacant. Tested on the 8th Landtag of Sachsen-Anhalt
+(`tests/golden/test_de_st_landtag_term_2021.py`).
+
+The end of a term is not an event yet, and who joins or leaves a caucus is not recorded.
 
 ## In Germany
 

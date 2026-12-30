@@ -10,6 +10,9 @@ from datetime import date
 from wahlwerk.engine import Loop, Phase, Step, check_protocol, get_steps_with_phase, run_protocol
 from wahlwerk.errors import LawError
 from wahlwerk.facts import Fact
+from wahlwerk.io import Term
+from wahlwerk.rules import CHAMBER, EVENT, RESERVES, SUCCESSION_MATTER
+from wahlwerk.timeline import Timeline
 from wahlwerk.trace import Trace
 
 __all__ = ["Law", "LawRegistry"]
@@ -224,3 +227,31 @@ class LawRegistry:
                 f"{sorted(law.id for law in found)}; record their dates"
             )
         return found[0]
+
+    def run_term(self, term: Term, election: Trace) -> Timeline:
+        """Run every departure of a term, each under the law in force on its day.
+
+        Parameters
+        ----------
+        term : Term
+            Who won the seats, who left and who could follow.
+        election : Trace
+            The run of the election that formed the chamber.
+
+        Returns
+        -------
+        Timeline
+            The chamber from day to day.
+        """
+        timeline = Timeline(term.body, term.day_first_met, election, term.holders)
+        reserves: object = term.reserves
+        for departure in term.departures:
+            law = self.get_in_force(term.body, departure.day, matter=SUCCESSION_MATTER)
+            last = timeline.states[-1]
+            trace = law.run(
+                {CHAMBER: last.chamber, EVENT: departure, RESERVES: reserves},
+                origins={"chamber": last.trace},
+            )
+            timeline.add(trace)
+            reserves = trace.get_fact("reserves")  # who followed is off the list
+        return timeline

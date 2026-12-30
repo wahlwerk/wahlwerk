@@ -8,7 +8,8 @@ through every event to the election.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from datetime import date
 
 from wahlwerk.errors import InputError
@@ -27,19 +28,22 @@ class State:
     day : date
         The first day of the state.
     trace : Trace
-        The run that led to it. Its fact ``chamber`` is the chamber.
+        The run that led to it.
+    chamber : Chamber
+        The chamber in this state.
     """
 
     day: date
     trace: Trace
+    chamber: Chamber
 
-    @property
-    def chamber(self) -> Chamber:
-        """The chamber in this state."""
-        chamber = self.trace.get_fact("chamber")
-        if not isinstance(chamber, Chamber):
-            raise InputError(f"the run for {self.day} holds no chamber, but {chamber!r}")
-        return chamber
+
+def _get_chamber(trace: Trace, day: date) -> Chamber:
+    """The chamber a run ended with."""
+    chamber = trace.get_fact("chamber")
+    if not isinstance(chamber, Chamber):
+        raise InputError(f"the run for {day} holds no chamber, but {chamber!r}")
+    return chamber
 
 
 class Timeline:
@@ -53,17 +57,26 @@ class Timeline:
         The day the body first met in this term.
     election : Trace
         The run of the election that formed the chamber.
+    holders : Mapping of str to str, optional
+        Who took which mandate, by mandate id. A run of an election gives seats, not
+        persons; without this the holders are not on record.
     """
 
-    def __init__(self, body: str, day: date, election: Trace) -> None:
+    def __init__(
+        self, body: str, day: date, election: Trace, holders: Mapping[str, str] | None = None
+    ) -> None:
         self.body = body
-        first = State(day, election)
-        _ = first.chamber  # raises here if the run formed no chamber
-        self._states: list[State] = [first]
+        chamber = _get_chamber(election, day).with_holders(holders or {})
+        self._states: list[State] = [State(day, election, chamber)]
+        self._departures: list[Departure] = []
 
     @property
     def states(self) -> tuple[State, ...]:
-        """Every state, the first one first."""
+        """Every state, the first one first: one per run, each with its seat filled again.
+
+        The next run starts from the chamber of the last one. For the chamber of a
+        certain day, in which a seat may still be vacant, use :meth:`get_state`.
+        """
         return tuple(self._states)
 
     def add(self, trace: Trace) -> State:
@@ -87,13 +100,17 @@ class Timeline:
             raise InputError(
                 f"the event of {event.day} lies before the last state, which began on {last.day}"
             )
+        if event.mandate in self.get_state(event.day).chamber.vacant:
+            raise InputError(
+                f"mandate {event.mandate!r} is vacant on {event.day}, nobody leaves it"
+            )
         if trace.get_origin("chamber") is not last.trace:
             raise InputError(
                 f"the run for {event.day} does not start from the chamber of {last.day}; "
                 "give the last run as the origin of the chamber"
             )
         # what the last run knew and this one starts from must be the same
-        known, given = last.trace.get_state(), trace.get_state(-1)
+        known, given = {**last.trace.get_state(), "chamber": last.chamber}, trace.get_state(-1)
         changed = sorted(
             name
             for name in given
@@ -103,15 +120,16 @@ class Timeline:
             raise InputError(
                 f"the run for {event.day} starts from other {changed} than the last run left"
             )
-        state = State(event.day, trace)
-        _ = state.chamber
+        state = State(event.day, trace, _get_chamber(trace, event.day))
         self._states.append(state)
+        self._departures.append(event)
         return state
 
     def get_state(self, on: date) -> State:
         """The state on the day ``on``: the last one that began on it or before it.
 
-        An event counts for the whole of its day.
+        An event counts for the whole of its day. A seat whose successor follows later
+        is vacant until then.
 
         Raises
         ------
@@ -123,4 +141,10 @@ class Timeline:
             raise InputError(
                 f"the timeline of {self.body!r} begins on {self._states[0].day}, not by {on}"
             )
-        return found[-1]
+        chamber = found[-1].chamber
+        for departure in self._departures[: len(found) - 1]:
+            waits = departure.day_followed is not None and on < departure.day_followed
+            # a seat nobody follows into is vacant already
+            if waits and departure.mandate not in chamber.vacant:
+                chamber = chamber.with_vacancy(departure.mandate)
+        return replace(found[-1], chamber=chamber)

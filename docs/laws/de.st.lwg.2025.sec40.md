@@ -26,5 +26,8 @@ only. Sec. 7, 8, 40 (1), (2), (4), 43 and 47 have the same wording as in
 
 ## Tested against
 
-Invented departures (`tests/test_timeline.py`). One of them has another successor under
-each of the two versions.
+Three changes in the 8th Landtag, from April 2025 to February 2026: the person the law
+names is the one the Landeswahlleiterin named each time (Drs. 8/5382, 8/6546, 8/6593,
+`tests/golden/test_de_st_landtag_term_2021.py`). None of them turns on the changed
+Sec. 40 (3). Also invented departures (`tests/test_timeline.py`), one of which has another
+successor under each of the two versions.

@@ -110,3 +110,32 @@ a person), `present` (per ballot, the members counted as present) and `[source]`
 A named vote has `choices.csv` instead of `ballots.csv`, with the columns
 `ballot,mandate,option` and one row per mandate and ballot; the counts are added up
 from it. `wahlwerk.io.read_division` reads and checks the folder.
+
+## Terms: the members between two elections
+
+```
+terms/<body>/<day of the election>/
+  term.toml
+  holders.csv        mandate,holder
+  departures.csv     day,mandate,reason,day_followed
+  reserves.csv       party,name,left_party_on,out_because
+  official/          optional: who followed, as published
+```
+
+- `term.toml` holds `schema`, `body`, `election` and `first_met` (days), `lists` (the
+  parties whose list is on record), optionally `[nominations]` (per party, the day its
+  list was chosen) and `[source]`.
+- `holders.csv` says who took which mandate after the election, by the mandate ids of the
+  engine. It may be incomplete.
+- `departures.csv` has one row per member who left, in the order of the days. `day` is the
+  first day the member no longer holds the seat, `day_followed` the first day the
+  successor does; it is empty if nobody followed or the day is the same. If several leave
+  on one day, the order of the rows is the order in which the lists are used.
+- `reserves.csv` holds the persons who can follow, in the order of their list.
+  `out_because` says why somebody can no longer follow. A party in `lists` without a row
+  has a used-up list.
+- Who followed is not part of the record that is read: the law says it and the run works
+  it out. The published answer lies in `official/`.
+
+`wahlwerk.io.read_term` reads and checks the folder, `write_term` writes it, and
+`LAWS.run_term(term, election)` gives the [timeline](concepts/timeline.md).

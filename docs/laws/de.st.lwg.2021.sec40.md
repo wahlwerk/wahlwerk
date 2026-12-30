@@ -42,4 +42,8 @@ it is [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md); they differ in Sec. 40 (3
 
 ## Tested against
 
-Invented departures (`tests/test_timeline.py`). No real one is on record yet.
+Five changes in the 8th Landtag, from October 2021 to September 2023: the person the law
+names is the one the Landeswahlleiterin named each time (Drs. 8/245 neu, 8/246, 8/2978,
+8/3083, `tests/golden/test_de_st_landtag_term_2021.py`). Drs. 8/2978 says that who
+declines is out for the rest of the term, as Sec. 47 (1) is read here. Also invented
+departures (`tests/test_timeline.py`).

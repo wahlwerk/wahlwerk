@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from datetime import date
 from fractions import Fraction
 from typing import ClassVar, cast
 
@@ -1194,7 +1195,8 @@ class FillFromReserve(Step):
     ------
     StepError
         If no list of the party is on record. A list that is used up is recorded as an
-        empty one.
+        empty one. Also if somebody left the party and the day that counts from is not
+        on record.
     """
 
     left_party_since: str
@@ -1225,9 +1227,8 @@ class FillFromReserve(Step):
                 f"on record are {sorted(lists)}"
             )
         reserve_list = lists[mandate.party]
-        if self.left_party_since == "election":
-            since = reserve_list.day_election
-        else:
+        since: date | None = reserve_list.day_election
+        if self.left_party_since == "nomination":
             since = reserve_list.day_nomination
         seated = {m.holder for m in chamber.mandates if m.holder}
         passed_over: dict[str, str] = {}
@@ -1237,7 +1238,13 @@ class FillFromReserve(Step):
                 passed_over[reserve.name] = reserve.out_because
             elif reserve.name in seated:
                 passed_over[reserve.name] = "already sits in the chamber"
-            elif reserve.left_party_on is not None and reserve.left_party_on > since:
+            elif reserve.left_party_on is not None and since is None:
+                raise StepError(
+                    f"{self.name}: {reserve.name!r} left the party on {reserve.left_party_on}; "
+                    f"whether that counts depends on the day of the nomination of "
+                    f"{mandate.party!r}, which is not on record"
+                )
+            elif reserve.left_party_on is not None and since and reserve.left_party_on > since:
                 passed_over[reserve.name] = f"left the party on {reserve.left_party_on}"
             else:
                 successor = reserve.name

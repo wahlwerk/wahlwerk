@@ -5,7 +5,8 @@ another person may follow. A law says who.
 
 ## Rules that always hold
 
-- An event has a day, and it counts from that day on.
+- An event has a day, and it counts from that day on. The successor may follow later; the
+  seat is vacant in between, and both days are recorded.
 - A seat whose member has left is vacant. It stays a seat of the chamber, so a majority
   of the members is still taken of it, but nobody votes for it.
 - Whoever follows does so in the order of the list. Everyone passed over is on record

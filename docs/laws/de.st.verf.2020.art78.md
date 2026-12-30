@@ -33,5 +33,9 @@ governs both.
 
 ## Votes it is tested against
 
-None on record yet. The rule is tested on invented counts
+The law on the reform of the parliament of 23 April 2026: 72 to 22 of 97 members, 65 needed
+(Stenografischer Bericht 8/112, p. 24, read 2026-12-30,
+`tests/golden/test_de_st_landtag_term_2021.py`). The President named the same 65. The
+record says that three votes not cast were registered as abstentions; that changes
+nothing under a majority of the members. Also invented counts
 (`tests/test_quorum_and_two_thirds.py`).

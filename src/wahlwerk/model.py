@@ -522,6 +522,24 @@ class Chamber:
             )
         return replace(self, mandates=tuple(seated))
 
+    def with_holders(self, holders: Mapping[str, str]) -> Chamber:
+        """A copy in which these mandates, by id, are held by these persons.
+
+        Raises
+        ------
+        InputError
+            If the chamber has no such mandate, or it is vacant or has a holder already.
+        """
+        for mandate_id in holders:
+            if self.get_mandate(mandate_id).holder or mandate_id in self.vacant:
+                raise InputError(f"mandate {mandate_id!r} is vacant or has a holder already")
+        return replace(
+            self,
+            mandates=tuple(
+                replace(m, holder=holders[m.id]) if m.id in holders else m for m in self.mandates
+            ),
+        )
+
     def with_caucuses_by_party(self) -> Chamber:
         """A copy in which the mandates of each party form one caucus.
 
@@ -576,11 +594,27 @@ class Departure:
     reason : str
         Why, as a short key, e.g. ``resignation`` or ``death``. The law says which
         reasons it covers.
+    day_followed : date or None
+        The first day the successor holds the seat. Until then it is vacant. ``None``
+        if the successor followed on the same day, or nobody did.
+
+    Raises
+    ------
+    InputError
+        If the successor follows before the member leaves.
     """
 
     day: date
     mandate: str
     reason: str
+    day_followed: date | None = None
+
+    def __post_init__(self) -> None:
+        if self.day_followed is not None and self.day_followed < self.day:
+            raise InputError(
+                f"mandate {self.mandate!r}: the successor follows on {self.day_followed}, "
+                f"before the member leaves on {self.day}"
+            )
 
 
 @dataclass(frozen=True)
@@ -610,15 +644,16 @@ class ReserveList:
 
     Parameters
     ----------
-    day_nomination : date
-        The day the party chose the candidates of the list.
+    day_nomination : date or None
+        The day the party chose the candidates of the list, ``None`` if it is not on
+        record. A law may need it to say who can follow.
     day_election : date
         The day of the election.
     reserves : tuple of Reserve
         The persons, in the order of the list. Empty when the list is used up.
     """
 
-    day_nomination: date
+    day_nomination: date | None
     day_election: date
     reserves: tuple[Reserve, ...]
 

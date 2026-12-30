@@ -17,14 +17,33 @@ from datetime import date
 from pathlib import Path
 
 from wahlwerk.errors import InputError
-from wahlwerk.model import Division, Hierarchy, Lot, Tally, TallyRow
+from wahlwerk.model import (
+    Departure,
+    Division,
+    Hierarchy,
+    Lot,
+    Reserve,
+    ReserveList,
+    Tally,
+    TallyRow,
+)
 
 if sys.version_info >= (3, 11):
     import tomllib
 else:  # Python 3.10 has no TOML reader of its own
     import tomli as tomllib
 
-__all__ = ["SCHEMA", "Bundle", "read_bundle", "read_division", "write_bundle", "write_division"]
+__all__ = [
+    "SCHEMA",
+    "Bundle",
+    "Term",
+    "read_bundle",
+    "read_division",
+    "read_term",
+    "write_bundle",
+    "write_division",
+    "write_term",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +55,9 @@ OPTION_COLUMNS = ("option", "party")
 UNIT_COLUMNS = ("unit", "level", "parent")
 BALLOT_COLUMNS = ("ballot", "option", "count")
 CHOICE_COLUMNS = ("ballot", "mandate", "option")
+HOLDER_COLUMNS = ("mandate", "holder")
+DEPARTURE_COLUMNS = ("day", "mandate", "reason", "day_followed")
+RESERVE_COLUMNS = ("party", "name", "left_party_on", "out_because")
 
 SOURCE_FIELDS = ("publisher", "title", "url", "licence", "retrieved", "sha256")
 """What the source of a bundle should say before the bundle is published. A missing
@@ -196,10 +218,10 @@ def _texts(declared: Mapping[str, object], name: str, where: Path) -> tuple[str,
     return tuple(value)
 
 
-def _day(declared: Mapping[str, object], where: Path) -> date:
-    value = declared.get("date")
+def _day(declared: Mapping[str, object], where: Path, name: str = "date") -> date:
+    value = declared.get(name)
     if not isinstance(value, date):
-        raise InputError(f"{where}: 'date' must be a date such as 2021-06-06, got {value!r}")
+        raise InputError(f"{where}: {name!r} must be a date such as 2021-06-06, got {value!r}")
     return value
 
 
@@ -492,5 +514,188 @@ def write_division(
             (number, option, count)
             for number, ballot in enumerate(division.ballots, start=1)
             for option, count in ballot.items()
+        ),
+    )
+
+
+# ----------------------------------------------------------------------
+# Terms: who sat in a chamber between two elections
+# ----------------------------------------------------------------------
+@dataclass(frozen=True)
+class Term:
+    """What is on record about the members of a body between two elections.
+
+    Who followed is not part of it: that is what the law says and a run works out.
+
+    Parameters
+    ----------
+    body : str
+        The key of the body, e.g. ``de.st.landtag``.
+    day_election : date
+        The day of the election that formed the chamber.
+    day_first_met : date
+        The day the chamber first met, which begins the term.
+    holders : Mapping of str to str
+        Who took which mandate after the election, by mandate id. May be incomplete.
+    departures : tuple of Departure
+        The members who left, in the order of the days.
+    reserves : Mapping of str to ReserveList
+        Per party, the persons who can follow, the next one first. A list that is used
+        up is empty; a party whose list is not on record is missing.
+    source : Mapping of str to object
+        Where the data comes from.
+    """
+
+    body: str
+    day_election: date
+    day_first_met: date
+    holders: Mapping[str, str]
+    departures: tuple[Departure, ...]
+    reserves: Mapping[str, ReserveList]
+    source: Mapping[str, object] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.day_first_met < self.day_election:
+            raise InputError(
+                f"the chamber first met on {self.day_first_met}, before it was elected on "
+                f"{self.day_election}"
+            )
+        days = [departure.day for departure in self.departures]
+        if days != sorted(days) or (days and days[0] < self.day_first_met):
+            raise InputError(
+                "the departures are listed in the order of their days and none lies before "
+                f"the first meeting on {self.day_first_met}"
+            )
+
+
+def read_term(directory: str | Path) -> Term:
+    """Read and check the record of a term in ``directory``.
+
+    The folder holds ``term.toml`` (body, election, first_met, lists, the nominations and
+    the source), ``holders.csv`` with the columns ``mandate,holder``, ``departures.csv``
+    with ``day,mandate,reason,day_followed`` and ``reserves.csv`` with
+    ``party,name,left_party_on,out_because``.
+
+    Raises
+    ------
+    InputError
+        If a file is missing or malformed. The message names the file and the row.
+    """
+    root = Path(directory)
+    where = root / "term.toml"
+    declared = _read_toml(where)
+    if declared.get("schema") != SCHEMA:
+        raise InputError(f"{where}: schema must be {SCHEMA}, got {declared.get('schema')!r}")
+    source = _table(declared, "source", where)
+    for name in SOURCE_FIELDS:
+        if name not in source:
+            logger.warning("%s: the source does not state %r", where, name)
+
+    holders: dict[str, str] = {}
+    path = root / "holders.csv"
+    for number, (mandate, holder) in _rows(path, HOLDER_COLUMNS):
+        if not mandate or not holder or mandate in holders:
+            raise InputError(f"{path}, row {number}: {mandate!r} is empty or listed twice")
+        holders[mandate] = holder
+
+    departures: list[Departure] = []
+    path = root / "departures.csv"
+    for number, (day, mandate, reason, followed) in _rows(path, DEPARTURE_COLUMNS):
+        left_on = _cell_day(day, path, number)
+        if left_on is None or not mandate or not reason:
+            raise InputError(f"{path}, row {number}: day, mandate and reason must be given")
+        try:
+            departures.append(
+                Departure(left_on, mandate, reason, _cell_day(followed, path, number))
+            )
+        except InputError as error:
+            raise InputError(f"{path}, row {number}: {error}") from error
+
+    # the lists on record are declared, so that a used-up list is not taken for a missing one
+    persons: dict[str, list[Reserve]] = {party: [] for party in _texts(declared, "lists", where)}
+    path = root / "reserves.csv"
+    for number, (party, name, left, out_because) in _rows(path, RESERVE_COLUMNS):
+        if party not in persons or not name:
+            raise InputError(
+                f"{path}, row {number}: the name is empty or {party!r} is not among the lists "
+                f"{list(persons)} of {where.name}"
+            )
+        if name in {reserve.name for reserve in persons[party]}:
+            raise InputError(f"{path}, row {number}: {name!r} is listed twice for {party!r}")
+        persons[party].append(Reserve(name, _cell_day(left, path, number), out_because or None))
+
+    day_election = _day(declared, where, "election")
+    nominations = _table(declared, "nominations", where)
+    unknown = sorted(set(nominations) - set(persons))
+    if unknown:
+        raise InputError(f"{where}: nominations of {unknown}, whose lists are not on record")
+    try:
+        return Term(
+            body=_text(declared, "body", where),
+            day_election=day_election,
+            day_first_met=_day(declared, where, "first_met"),
+            holders=holders,
+            departures=tuple(departures),
+            reserves={
+                party: ReserveList(
+                    _day(nominations, where, party) if party in nominations else None,
+                    day_election,
+                    tuple(reserves),
+                )
+                for party, reserves in persons.items()
+            },
+            source=source,
+        )
+    except InputError as error:
+        if str(error).startswith(str(root)):
+            raise
+        raise InputError(f"{root}: {error}") from error
+
+
+def _cell_day(cell: str, path: Path, number: int) -> date | None:
+    """A day in a CSV cell, written 2021-06-06; ``None`` for an empty cell."""
+    if not cell:
+        return None
+    try:
+        return date.fromisoformat(cell)
+    except ValueError as error:
+        raise InputError(
+            f"{path}, row {number}: a day is written 2021-06-06, got {cell!r}"
+        ) from error
+
+
+def write_term(term: Term, directory: str | Path) -> None:
+    """Write ``term`` to ``directory`` in the layout :func:`read_term` reads."""
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    nominations = {
+        party: reserve_list.day_nomination
+        for party, reserve_list in term.reserves.items()
+        if reserve_list.day_nomination is not None
+    }
+    lines = [
+        f"schema = {SCHEMA}",
+        f"body = {_toml(term.body)}",
+        f"election = {term.day_election.isoformat()}",
+        f"first_met = {term.day_first_met.isoformat()}",
+        f"lists = {_toml(list(term.reserves))}",
+    ]
+    for name, table in (("nominations", nominations), ("source", term.source)):
+        if table:
+            lines += ["", f"[{name}]", *(f"{key} = {_toml(value)}" for key, value in table.items())]
+    (root / "term.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _write_csv(root / "holders.csv", HOLDER_COLUMNS, term.holders.items())
+    _write_csv(
+        root / "departures.csv",
+        DEPARTURE_COLUMNS,
+        ((d.day, d.mandate, d.reason, d.day_followed or "") for d in term.departures),
+    )
+    _write_csv(
+        root / "reserves.csv",
+        RESERVE_COLUMNS,
+        (
+            (party, person.name, person.left_party_on or "", person.out_because or "")
+            for party, reserve_list in term.reserves.items()
+            for person in reserve_list.reserves
         ),
     )
