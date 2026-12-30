@@ -193,6 +193,7 @@ _RULES: tuple[tuple[str, str], ...] = (
     ),
     (".dimension", f"fill:none;stroke:{{dimension}};stroke-width:{STROKE_FRAME_PX}"),
     (".structure", f"fill:none;stroke:{{structure}};stroke-width:{STROKE_FRAME_PX}"),
+    (".chair", "fill:{structure}"),
     (".rule", f"stroke:{{line}};stroke-width:{STROKE_FRAME_PX}"),
     (".node", f"fill:{{surface}};stroke:{{strong}};stroke-width:{STROKE_FRAME_PX}"),
     (".edged", f"stroke:{{content}};stroke-width:{STROKE_HAIRLINE_PX}"),

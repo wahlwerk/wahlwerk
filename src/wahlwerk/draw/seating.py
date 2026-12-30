@@ -1,0 +1,428 @@
+"""Where the seats of a chamber stand: the five common seating plans, and any other one.
+
+A plan is a function from a number of seats to a :class:`SeatLayout`. The five common
+ones are in :data:`SEATING_PLANS`. Another one is handed to the drawing
+as a function of the same kind; nothing else has to change.
+
+Every plan puts the seats in one order, from the left of the chair to its right, so that the
+parties stand beside each other. Geometry is in unit coordinates: the plan is 2 wide, ``x``
+is 0 in the middle, ``y`` points up, and the chair is at the bottom.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+
+from wahlwerk.errors import InputError
+
+__all__ = [
+    "SEATING_PLANS",
+    "Mark",
+    "Point",
+    "SeatLayout",
+    "SeatingPlan",
+    "compute_circle",
+    "compute_classroom",
+    "compute_horseshoe",
+    "compute_opposing_benches",
+    "compute_semicircle",
+]
+
+Point = tuple[float, float]
+"""A place: ``x`` to the right, ``y`` up."""
+
+Guide = tuple[tuple[float, float, float], ...]
+"""A line behind the seats as ``(x, y, radius)``. A radius of 0 is a straight line to the point,
+any other one an arc that turns with the clock."""
+
+_INNER = 0.4
+"""Radius of the innermost ring, as a fraction of the outer one."""
+
+_SEAT = 0.8
+"""Diameter of a seat, as a fraction of the distance to the next one."""
+
+_LARGEST_SEAT = 0.25
+"""The largest diameter of a seat, so that a council of three is not drawn as three plates."""
+
+_LEG = 1.0
+"""Length of the straight part of a horseshoe, in radii."""
+
+_ROWS_PER_COLUMN = 3
+"""How much longer than deep a bench is."""
+
+_COLUMNS_PER_ROW = 2
+"""How much wider than deep a classroom is."""
+
+
+@dataclass(frozen=True)
+class Mark:
+    """A line between two seats that follow each other, and where its label stands."""
+
+    points: tuple[Point, ...]
+    label: Point
+
+
+@dataclass(frozen=True)
+class SeatLayout:
+    """The places of all seats, and what a drawing needs to know around them.
+
+    Attributes
+    ----------
+    centres : tuple of Point
+        The seats in their order, from the left of the chair to its right.
+    seat_radius : float
+        The radius of a seat.
+    guides : tuple of Guide
+        The rows, as lines behind the seats.
+    hub : Point
+        The middle of the free floor, where the number of seats is written.
+    hub_radius : float
+        How much room there is around it.
+    cut : callable
+        ``cut(n)`` is the line between seat ``n`` and the next one, counted from 1.
+    is_round : bool
+        Whether the seats close a ring, so that there is no side for the chair.
+    """
+
+    centres: tuple[Point, ...]
+    seat_radius: float
+    guides: tuple[Guide, ...]
+    hub: Point
+    hub_radius: float
+    cut: Callable[[int], Mark]
+    is_round: bool = False
+
+
+SeatingPlan = Callable[[int], SeatLayout]
+"""Places a number of seats."""
+
+
+def _check_seats(seats: int) -> None:
+    if type(seats) is not int or seats < 0:
+        raise InputError(f"the seats must be a whole number, not negative, got {seats!r}")
+
+
+# ===========================================================
+# Rings: semicircle, horseshoe, circle
+# ===========================================================
+def _compute_radii(rings: int) -> list[float]:
+    """Radii of the rings, the innermost first; the outermost is 1."""
+    spacing = (1 - _INNER) / rings
+    return [1 - (rings - 1 - ring) * spacing for ring in range(rings)]
+
+
+def _compute_capacities(rings: int, turn: float) -> list[int]:
+    """How many seats fit on each ring over an angle of ``turn``, one spacing apart."""
+    spacing = (1 - _INNER) / rings
+    is_open = turn < 2 * math.pi  # an open ring has a seat at both ends
+    return [int(turn * radius / spacing) + is_open for radius in _compute_radii(rings)]
+
+
+def _spread(capacities: Sequence[int], seats: int) -> list[int]:
+    """Seats per ring in proportion to its capacity, by largest remainder.
+
+    In whole numbers throughout, so that the layout is the same on every machine. Equal
+    remainders go to the outer ring.
+    """
+    total = sum(capacities)
+    counts = [room * seats // total for room in capacities]
+    order = sorted(
+        range(len(capacities)), key=lambda ring: (-(capacities[ring] * seats % total), -ring)
+    )
+    for ring in order[: seats - sum(counts)]:
+        counts[ring] += 1
+    return counts
+
+
+def _compute_rings(seats: int, turn: float, rows: int = 0) -> int:
+    """The fewest rings that hold all seats. ``rows`` is 1 where each ring has two legs."""
+    rings = 1
+    while sum(_compute_capacities(rings, turn)) + rows * _compute_rows(rings) * 2 * rings < seats:
+        rings += 1
+    return rings
+
+
+def _compute_rows(rings: int) -> int:
+    """How many rows the leg of a horseshoe has at most."""
+    return round(_LEG * rings / (1 - _INNER))
+
+
+def _place_arc(counts: Sequence[int]) -> list[tuple[float, float]]:
+    """Angle and radius of each seat on a half circle, from left to right."""
+    placed = []
+    for radius, count in zip(_compute_radii(len(counts)), counts, strict=True):
+        for seat in range(count):
+            angle = math.pi / 2 if count == 1 else math.pi * (1 - seat / (count - 1))
+            placed.append((angle, radius))
+    return sorted(placed, key=lambda its: (-its[0], its[1]))
+
+
+def _cut_ring(angle: float, inner: float, outer: float, lift: float) -> Mark:
+    """A line across the rings at an angle. Its label stands at its end, or on top."""
+    direction = math.cos(angle), math.sin(angle)
+    ends = tuple((at * direction[0], at * direction[1] + lift) for at in (inner, outer))
+    # far down on a side there is no room beside the seats
+    return Mark(ends, ends[1] if direction[1] > 0.9 else (0.0, outer + lift))
+
+
+def compute_semicircle(seats: int) -> SeatLayout:
+    """Half rings around the chair."""
+    _check_seats(seats)
+    rings = _compute_rings(seats, math.pi)
+    spacing = (1 - _INNER) / rings
+    placed = _place_arc(_spread(_compute_capacities(rings, math.pi), seats))
+    radius = min(_SEAT * spacing, _LARGEST_SEAT) / 2
+
+    def cut(number: int) -> Mark:
+        angle = (placed[number - 1][0] + placed[number][0]) / 2
+        return _cut_ring(angle, radii[0] - 2 * radius, 1 + radius, 0.0)
+
+    radii = sorted({at for _, at in placed}) or [1.0]
+    return SeatLayout(
+        centres=tuple((at * math.cos(angle), at * math.sin(angle)) for angle, at in placed),
+        seat_radius=radius,
+        guides=tuple(((-at, 0.0, 0.0), (at, 0.0, at)) for at in radii),
+        hub=(0.0, 0.0),
+        hub_radius=radii[0] - radius,
+        cut=cut,
+    )
+
+
+def compute_horseshoe(seats: int) -> SeatLayout:
+    """Half rings with straight legs towards the chair."""
+    _check_seats(seats)
+    rings = _compute_rings(seats, math.pi, rows=1)
+    spacing = (1 - _INNER) / rings
+    room = _compute_capacities(rings, math.pi)
+    # the legs get their part of the seats in full rows, the arc the rest
+    most = _compute_rows(rings)
+    rows = round(most * seats / (sum(room) + 2 * rings * most))
+    while seats - 2 * rings * rows > sum(room):
+        rows += 1
+    while 2 * rings * rows > seats:
+        rows -= 1
+    arc = _place_arc(_spread(room, seats - 2 * rings * rows))
+    radii = _compute_radii(rings)
+    radius = min(_SEAT * spacing, _LARGEST_SEAT) / 2
+    lift = rows * spacing  # the height at which the arc begins
+    leg = [(row * spacing, at) for row in range(rows) for at in radii]
+    left = [(-at, height) for height, at in leg]
+    right = [(at, height) for height, at in reversed(leg)]
+    # from the left of the chair up, around, and down again
+    centres = (
+        *left,
+        *((at * math.cos(angle), at * math.sin(angle) + lift) for angle, at in arc),
+        *right,
+    )
+    inner, outer = radii[0] - 2 * radius, 1 + radius
+    top = (0.0, outer + lift)
+
+    def cut(number: int) -> Mark:
+        first, last = len(left), len(left) + len(arc)
+        if first < number < last:
+            angle = (arc[number - first - 1][0] + arc[number - first][0]) / 2
+            return _cut_ring(angle, inner, outer, lift)
+        here, there = centres[number - 1], centres[number]
+        if (here[0] < 0) != (there[0] < 0):  # a chamber of legs alone
+            return Mark(((0.0, lift + inner), top), top)
+        return Mark(_cut_bench(here, there, spacing, inner, outer), top)
+
+    return SeatLayout(
+        centres=centres,
+        seat_radius=radius,
+        guides=tuple(
+            ((-at, 0.0, 0.0), (-at, lift, 0.0), (at, lift, at), (at, 0.0, 0.0)) for at in radii
+        ),
+        hub=(0.0, lift / 2),
+        hub_radius=radii[0] - radius,
+        cut=cut,
+    )
+
+
+def compute_circle(seats: int) -> SeatLayout:
+    """Full rings, where nobody sits in front.
+
+    The order begins at the bottom and goes round with the clock, so that the first and the
+    last party are neighbours.
+    """
+    _check_seats(seats)
+    turn = 2 * math.pi
+    rings = _compute_rings(seats, turn)
+    spacing = (1 - _INNER) / rings
+    placed = []
+    for at, count in zip(
+        _compute_radii(rings), _spread(_compute_capacities(rings, turn), seats), strict=True
+    ):
+        placed += [(turn * (seat + 0.5) / count, at) for seat in range(count)]
+    placed.sort()
+    radius = min(_SEAT * spacing, _LARGEST_SEAT) / 2
+    radii = sorted({at for _, at in placed}) or [1.0]
+
+    def cut(number: int) -> Mark:
+        angle = (placed[number - 1][0] + placed[number][0]) / 2
+        return _cut_ring(-math.pi / 2 - angle, radii[0] - 2 * radius, 1 + radius, 0.0)
+
+    return SeatLayout(
+        centres=tuple((-at * math.sin(angle), -at * math.cos(angle)) for angle, at in placed),
+        seat_radius=radius,
+        guides=tuple(((-at, 0.0, 0.0), (at, 0.0, at), (-at, 0.0, at)) for at in radii),
+        hub=(0.0, 0.0),
+        hub_radius=radii[0] - radius,
+        cut=cut,
+        is_round=True,
+    )
+
+
+# ===========================================================
+# Rows: opposing benches, classroom
+# ===========================================================
+def _cut_rows(
+    here: Point,
+    there: Point,
+    spacing: float,
+    *,
+    start: float,
+    end: float,
+    forward: int,
+    is_upright: bool = True,
+) -> tuple[Point, ...]:
+    """A line across rows of seats, with a step where it runs through the middle of a row.
+
+    A row begins at ``start`` and ends at ``end``, and the next one lies ``forward`` of it, by 1
+    or -1. ``is_upright`` says that the rows follow each other in ``y``, as on a bench; in a
+    classroom, whose order goes by columns, they do so in ``x``.
+    """
+    along, across = (1, 0) if is_upright else (0, 1)
+    if abs(here[along] - there[along]) > spacing / 2:
+        middle = (here[along] + there[along]) / 2
+        line = [(middle, start), (middle, end)]
+    else:
+        # the seats of the row up to `here` lie behind the line, the others before it
+        step = (here[across] + there[across]) / 2
+        past = here[along] + forward * spacing / 2
+        short = here[along] - forward * spacing / 2
+        line = [(past, start), (past, step), (short, step), (short, end)]
+    return tuple((place, at) if is_upright else (at, place) for at, place in line)
+
+
+def _cut_bench(
+    here: Point, there: Point, spacing: float, inner: float, outer: float
+) -> tuple[Point, ...]:
+    """A line across a bench: up on the left with the front first, down on the right."""
+    if here[0] < 0:
+        return _cut_rows(here, there, spacing, start=-inner, end=-outer, forward=1)
+    return _cut_rows(here, there, spacing, start=outer, end=inner, forward=-1)
+
+
+def compute_opposing_benches(seats: int, left: int | None = None) -> SeatLayout:
+    """Two blocks that face each other across an aisle.
+
+    Parameters
+    ----------
+    seats : int
+        All seats.
+    left : int, optional
+        How many of them stand on the left of the chair, such as those of a government. By
+        default one half, and the odd one more.
+    """
+    _check_seats(seats)
+    first = (seats + 1) // 2 if left is None else left
+    if not 0 <= first <= seats:
+        raise InputError(f"the left side has between 0 and {seats} seats, got {left}")
+    longest = max(first, seats - first, 1)
+    columns = max(1, round(math.sqrt(longest / _ROWS_PER_COLUMN)))
+    aisle = max(3.0, 1.4 * columns)
+    # in seats first, then in units of half the width
+    unit = 2 / (2 * columns + aisle - (1 - _SEAT))
+    unit = min(unit, _LARGEST_SEAT / _SEAT)
+    inner = aisle / 2 * unit
+
+    def place(count: int, side: int) -> list[Point]:
+        # from the chair away, the front bench first
+        return [
+            (side * (inner + (seat % columns + 0.5) * unit), (seat // columns) * unit)
+            for seat in range(count)
+        ]
+
+    centres = (*place(first, -1), *reversed(place(seats - first, 1)))
+    height = math.ceil(longest / columns) * unit
+    outer = inner + columns * unit
+    top = (0.0, height - unit / 2)
+
+    def cut(number: int) -> Mark:
+        here, there = centres[number - 1], centres[number]
+        if here[0] < 0 < there[0]:  # the aisle itself
+            # above the number of seats, which stands in the middle of it
+            return Mark(((0.0, 0.7 * height), top), top)
+        return Mark(_cut_bench(here, there, unit, inner, outer), top)
+
+    columns_used = sorted({x for x, _ in centres})
+    return SeatLayout(
+        centres=centres,
+        seat_radius=_SEAT * unit / 2,
+        guides=tuple(
+            (
+                (x, 0.0, 0.0),
+                (x, max(y for other, y in centres if other == x), 0.0),
+            )
+            for x in columns_used
+        ),
+        hub=(0.0, (height - unit) / 2),
+        hub_radius=inner,
+        cut=cut,
+    )
+
+
+def compute_classroom(seats: int) -> SeatLayout:
+    """Straight rows that all face the chair."""
+    _check_seats(seats)
+    columns = max(1, math.ceil(math.sqrt(_COLUMNS_PER_ROW * seats)))
+    rows = max(1, math.ceil(seats / columns))
+    unit = min(2 / (columns - (1 - _SEAT)), _LARGEST_SEAT / _SEAT)
+    # the last row stands in the middle where it is not full
+    short = rows * columns - seats
+    lacks = {*range((short + 1) // 2), *range(columns - short // 2, columns)}
+    front = 0.75  # the floor between the first row and the chair
+    centres = tuple(
+        ((column - (columns - 1) / 2) * unit, front + (row + 0.5) * unit)
+        for column in range(columns)
+        for row in range(rows - (column in lacks))
+    )
+    top = front + rows * unit
+
+    def cut(number: int) -> Mark:
+        points = _cut_rows(
+            centres[number - 1],
+            centres[number],
+            unit,
+            start=front,
+            end=top,
+            forward=1,
+            is_upright=False,
+        )
+        return Mark(points, points[-1])
+
+    return SeatLayout(
+        centres=centres,
+        seat_radius=_SEAT * unit / 2,
+        guides=tuple(
+            ((min(row), y, 0.0), (max(row), y, 0.0))
+            for y in sorted({y for _, y in centres})
+            for row in [[x for x, other in centres if other == y]]
+        ),
+        hub=(0.0, front / 2),
+        hub_radius=front / 2,
+        cut=cut,
+    )
+
+
+SEATING_PLANS: Mapping[str, SeatingPlan] = {
+    "semicircle": compute_semicircle,
+    "horseshoe": compute_horseshoe,
+    "circle": compute_circle,
+    "opposing_benches": compute_opposing_benches,
+    "classroom": compute_classroom,
+}
+"""The plans by name."""

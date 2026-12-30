@@ -6,11 +6,15 @@ in ``docs/drawing.md``.
 
 from wahlwerk.draw.chamber import compute_seat_layout, draw_chamber, draw_chamber_card
 from wahlwerk.draw.protocol import draw_protocol
+from wahlwerk.draw.seating import SEATING_PLANS, SeatingPlan, SeatLayout
 from wahlwerk.draw.shares import draw_disproportionality, draw_shares
 from wahlwerk.draw.svg import Html, Svg
 
 __all__ = [
+    "SEATING_PLANS",
     "Html",
+    "SeatLayout",
+    "SeatingPlan",
     "Svg",
     "compute_seat_layout",
     "draw_chamber",

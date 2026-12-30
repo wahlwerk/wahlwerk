@@ -130,6 +130,12 @@ for day in (date(2026, 3, 1), date(2026, 3, 2), date(2026, 3, 9)):
 drawing = draw_chamber(COUNCIL, colors={"red": "#c0392b", "blue": "#2c6fbb", "green": "#3d9a50"})
 print("drawing:", len(str(drawing)), "characters of SVG")
 
+# %% The same seats on opposing benches, a majority on the left and the others facing it
+half = calc.compute_majority_needed(COUNCIL.size)
+together = calc.compute_minimal_majorities(SEATS, half)[0]
+benches = draw_chamber(COUNCIL, plan="opposing_benches", side_left=together, has_chair=True)
+print("a majority:", " and ".join(together), "of", ", ".join(SEATS))
+
 # %% The shares of the votes, and how far the seats stray from them
 pie = draw_shares(VOTES, colors={"red": "#c0392b", "blue": "#2c6fbb", "green": "#3d9a50"})
 bars = draw_disproportionality(VOTES, SEATS | {"grey": 0})

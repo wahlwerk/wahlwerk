@@ -13,6 +13,45 @@ draw_chamber_card(chamber, title="Landtag 2026", colors=PARTY_COLORS)     # in a
 draw_chamber(chamber, colors=PARTY_COLORS, majority=42).save("figures", "landtag")
 ```
 
+## Seating plans
+
+How the seats stand is a setting of the drawing, because parliaments differ in it:
+
+```python
+draw_chamber(chamber, plan="horseshoe", has_chair=True)
+draw_chamber(chamber, plan="opposing_benches", side_left=["cdu", "spd"])
+```
+
+| `plan` | The seats stand | The parties go |
+| --- | --- | --- |
+| `semicircle` | in half rings around the chair | from its left to its right |
+| `horseshoe` | in half rings with straight legs | up the left leg, around, and down the right one |
+| `circle` | in full rings, with no chair in front | round with the clock, from the bottom |
+| `opposing_benches` | in two blocks across an aisle | up the left block and down the right one |
+| `classroom` | in straight rows that face the chair | from its left to its right, by columns |
+
+On opposing benches `side_left` names the parties on the left of the chair, and then the two
+sides can differ in length. Without it each has one half of the seats.
+
+A plan is a function from a number of seats to their places (`SeatLayout` in
+`wahlwerk.draw.seating`). A plan that is not in the table, such as benches with a third block
+across the end, is handed in as a function of your own: `plan=compute_my_plan`. The drawing
+itself does not change for it. In all plans the chair is at the bottom, and the number of seats
+stands on the free floor.
+
+The plan is a drawing and no claim about a real chamber: which plan a parliament uses is not on
+record in the archive.
+
+Two questions are kept apart: where the seats stand, and which party gets which of them. The
+first is the plan. The second is answered in the simplest way: each party gets the seats that
+follow each other in the order of the plan, so it sits together. Who gets which block is argued
+about in real chambers, and `Hales.CongressSeatAllocation.2019` treats it as an optimisation: with
+the places given, each party sits as closely together as possible (its models in sections 3 and
+4), and rules such as a side of the chamber or a number of front seats are constraints. That is not
+built. It would be a second function between the plan and the drawing, and would change neither.
+
+## Drawings of numbers
+
 Two drawings take numbers by name and need no chamber:
 
 ```python
@@ -50,7 +89,8 @@ reads and writes is in its tooltip. In the file each step is a group with an id,
 - **Ink before width.** Every line is 0.6 to 2 px wide. What matters less is fainter, not
   thinner. The parties are the only strong colour.
 - **One face, one size.** Every label is set in Source Sans 3 at 14 px. It can be read at that size;
-  the 11 px of the first drawings could not.
+  the 11 px of the first drawings could not. The one exception is the number of seats: it is what
+  the drawing says first, so it fills the free floor.
 - **Labels can be read.** Every ink of a label has a contrast of at least 4.5 to 1 on the
   paper, the card and the dark page. A test calculates it. Lines may be fainter.
 - **Light and dark.** On a screen a drawing follows the theme. A saved file has the light
