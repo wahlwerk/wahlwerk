@@ -7,7 +7,7 @@ a tool can check.
 
 | What | Form | Example |
 | --- | --- | --- |
-| Module | snake_case, one concept or one layer | `trace.py`, `rules.py` |
+| Module | snake_case, one concept or one layer | `trace.py`, `rules/ballot.py` |
 | A law | one module per law, `<land>_<law>.py`, in the folder of its country | `systems/de/st_lwg.py` |
 | Test | `test_<what is tested>.py` | `tests/test_bundle.py` |
 | Concept page | the name of the concept | `docs/concepts/tally.md` |

@@ -27,6 +27,9 @@ term was ended, stops the run.
 
 ## In the code
 
+For one ballot on votes given by hand, `wahlwerk.rules.compute_decision(chamber, votes,
+of="members")` is enough. It runs the same steps as a law.
+
 `wahlwerk.model.Decision`, made by `wahlwerk.rules.DecideByMajority` inside
 `RepeatBallots`, and by `DecideEndOfTerm` between ballots. The formulas are
 `wahlwerk.calc.compute_majority_needed` and `compute_share_needed`.

@@ -21,8 +21,8 @@ from wahlwerk.rules import (
     LOTS,
     OPTIONS,
     TALLY,
-    _add_months,
 )
+from wahlwerk.rules.membership import _add_months
 from wahlwerk.systems.de import LAWS
 from wahlwerk.timeline import Timeline
 

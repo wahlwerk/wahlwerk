@@ -13,7 +13,7 @@ says which phases it may stand in: nothing is divided before the counting is clo
 ## In the code
 
 `wahlwerk.engine.Phase` and `Step.phases`. The phases of an election are listed at the
-top of `wahlwerk.rules`: frame, count, qualify, allocate, form. The tests are in
+top of `wahlwerk.rules.election`: frame, count, qualify, allocate, form. The tests are in
 `tests/test_phases_and_loops.py`, the decision in `docs/decisions/0011-phases.md`.
 
 ## In Germany

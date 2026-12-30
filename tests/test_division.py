@@ -12,7 +12,14 @@ from wahlwerk import Phase, StepError, run_protocol
 from wahlwerk.errors import InputError
 from wahlwerk.io import read_division, write_division
 from wahlwerk.model import Chamber, Decision, Division, Mandate
-from wahlwerk.rules import CHAMBER, DIVISION, CountBallot, DecideByMajority, RepeatBallots
+from wahlwerk.rules import (
+    CHAMBER,
+    DIVISION,
+    CountBallot,
+    DecideByMajority,
+    RepeatBallots,
+    compute_decision,
+)
 
 
 def chamber(seats: int) -> Chamber:
@@ -93,3 +100,32 @@ def test_a_gap_in_the_ballots_is_refused(tmp_path: Path) -> None:
 def test_a_vote_for_an_unknown_option_is_refused() -> None:
     with pytest.raises(InputError, match="votes for 'maybe'"):
         division({"yes": 4, "maybe": 1})
+
+
+# ----------------------------------------------------------------------
+# One ballot on votes given by hand
+# ----------------------------------------------------------------------
+TEN = Chamber(tuple(Mandate(f"s{number}", "a", None) for number in range(10)))
+
+
+def test_a_vote_by_hand_is_decided_by_the_majority_asked_for() -> None:
+    votes = {"yes": 5, "no": 3, "abstain": 2}
+    reached = {
+        of: (decision.is_reached, decision.votes_needed)
+        for of in ("members", "votes_cast", "votes_without_abstentions")
+        for decision in [compute_decision(TEN, votes, of=of)]
+    }
+    assert reached == {
+        "members": (False, 6), "votes_cast": (False, 6), "votes_without_abstentions": (True, 5),
+    }  # fmt: skip
+    persons = compute_decision(TEN, {"x": 6, "y": 4}, of="members", candidates=("x", "y"))
+    assert persons.chosen == "x"
+
+
+def test_a_vote_by_hand_that_cannot_be_right_is_refused() -> None:
+    with pytest.raises(StepError, match="records 11 votes, the chamber has 10 members"):
+        compute_decision(TEN, {"yes": 6, "no": 5}, of="members")
+    with pytest.raises(StepError, match="must list 'abstain'"):
+        compute_decision(TEN, {"yes": 6, "no": 4}, of="votes_without_abstentions")
+    with pytest.raises(InputError):
+        compute_decision(TEN, {"aye": 6, "no": 4}, of="members")

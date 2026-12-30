@@ -22,7 +22,7 @@ law        Law, versions, registry
 timeline   the chamber of a body from day to day, from the traces of runs
 io         reads and writes files; the only place that does
 engine     runs a protocol and writes the trace
-rules      steps that know no country
+rules/     steps that know no country: election, ballot, membership
 model      tally, units, options, mandates, chamber, motion, division, decision
 indices    numbers that describe a result and decide nothing, from calc only
 calc       formulas on plain numbers

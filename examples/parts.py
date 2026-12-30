@@ -34,6 +34,7 @@ from wahlwerk.rules import (
     FillFromReserve,
     RepeatBallots,
     VacateSeat,
+    compute_decision,
     get_counts_fact,
 )
 from wahlwerk.timeline import Timeline
@@ -66,7 +67,14 @@ COUNCIL = Chamber(
 ).with_caucuses_by_party()
 print("caucuses:", COUNCIL.get_seats_by_caucus())
 
-# %% A vote in that chamber, by name: the ballot, the caucuses, the majority
+# %% A vote in that chamber in one line: the counts and the majority that is asked for
+counted = {"yes": 6, "no": 3, "abstain": 1}
+print(
+    "two thirds:",
+    compute_decision(COUNCIL, counted, of="members", share=Fraction(2, 3), is_share_enough=True),
+)
+
+# %% The same by name and step by step: the ballot, the caucuses, the majority
 choices = {m.id: "no" if m.party == "red" else "yes" for m in COUNCIL.mandates}
 choices.update({"green-1": "abstain", "red-1": "abstain", "red-2": "abstain"})
 motion = Division(

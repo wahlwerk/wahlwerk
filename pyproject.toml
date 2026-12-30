@@ -17,7 +17,7 @@ packages = ["src/wahlwerk"]
 dev = ["mypy>=1.13", "pytest>=8", "ruff>=0.8"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "src/wahlwerk/calc.py", "src/wahlwerk/indices.py"]
+testpaths = ["tests", "src/wahlwerk/calc.py", "src/wahlwerk/indices.py", "src/wahlwerk/rules"]
 addopts = "--doctest-modules"
 
 [tool.ruff]
@@ -38,7 +38,7 @@ convention = "numpy"
 "examples/**" = ["D102", "T201"]
 # The three methods of a step (get_reads, get_writes, apply) are described once, in
 # wahlwerk.engine.Step.
-"src/wahlwerk/rules.py" = ["D102"]
+"src/wahlwerk/rules/*.py" = ["D102"]
 
 [tool.mypy]
 strict = true
