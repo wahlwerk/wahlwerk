@@ -65,7 +65,7 @@ def test_a_mandate_is_in_one_caucus_only() -> None:
     seats = council().mandates
     with pytest.raises(InputError, match="already in another caucus"):
         Chamber(seats, caucuses=(Caucus("x", frozenset({"u1"})), Caucus("y", frozenset({"u1"}))))
-    with pytest.raises(InputError, match="not in the\n?.*chamber|not in the chamber"):
+    with pytest.raises(InputError, match="caucus 'x' is empty or holds mandates"):
         Chamber(seats, caucuses=(Caucus("x", frozenset({"u9"})),))
 
 

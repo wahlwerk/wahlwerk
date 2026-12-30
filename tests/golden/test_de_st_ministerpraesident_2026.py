@@ -83,6 +83,16 @@ def test_votes_from_outside_the_own_party_follow_from_the_chamber(
     assert outside == [2, 5]
 
 
+def test_the_caucuses_by_party_have_the_published_strengths(vote: Trace) -> None:
+    chamber = vote.get_fact("chamber")
+    assert isinstance(chamber, Chamber)
+    seated = chamber.with_placeholder_holders().with_caucuses_by_party()
+    assert seated.get_seats_by_caucus() == {
+        "afd": 39, "cdu": 15, "linke": 8, "spd": 8, "gruene": 8, "bsw": 5,
+    }  # fmt: skip
+    assert sorted(m.holder or "" for m in seated.mandates)[:2] == ["afd01", "afd02"]
+
+
 def test_the_decision_leads_back_to_the_election(election: Trace, vote: Trace) -> None:
     assert vote.get_origin("chamber") is election
     assert [e.round for e in vote.entries] == [0, 0, 0, 1, 1, 1]

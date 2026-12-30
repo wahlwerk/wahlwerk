@@ -10,8 +10,9 @@ could be voted for, and the votes of each ballot.
 - The candidates are the options that can win. Votes against and abstentions are
   counted, never chosen.
 - A ballot never holds more votes than the chamber has members.
-- A secret vote is recorded as counts. A named vote, with one choice per mandate, is
-  not built yet.
+- A secret vote is recorded as counts. A named vote is recorded as the choice of each
+  mandate, and its counts are added up from the choices, never typed beside them.
+- A choice of a mandate the chamber does not have stops the run.
 
 ## In the code
 

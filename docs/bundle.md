@@ -81,4 +81,6 @@ of decision is found by), `subject` (what was voted on),
 win), `secret` (true or false), optionally `[parties]` (the party of a candidate who is
 a person) and `[source]`. `ballots.csv` has the columns
 `ballot,option,count`, with the ballots numbered from 1 without a gap.
-`wahlwerk.io.read_division` reads and checks both.
+A named vote has `choices.csv` instead of `ballots.csv`, with the columns
+`ballot,mandate,option` and one row per mandate and ballot; the counts are added up
+from it. `wahlwerk.io.read_division` reads and checks the folder.
