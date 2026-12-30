@@ -10,9 +10,9 @@ from wahlwerk.engine import Step
 from wahlwerk.errors import StepError
 from wahlwerk.facts import Fact
 from wahlwerk.model import Hierarchy
-from wahlwerk.rules.election.facts import HIERARCHIES, SIZE_CHAMBER, SIZE_MINIMUM
+from wahlwerk.rules.election.facts import HIERARCHIES, SIZE_CHAMBER, SIZE_MINIMUM, SIZE_PER_UNIT
 
-__all__ = ["SetChamberSize", "SetChamberSizeByUnits"]
+__all__ = ["SetChamberSize", "SetChamberSizeByUnits", "SetChamberSizePerUnit"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,6 +38,44 @@ class SetChamberSize(Step):
 
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         return {"size_chamber": self.seats, "size_minimum": self.seats}
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetChamberSizePerUnit(Step):
+    """Set the seats of each unit as the law names them. The chamber has their sum.
+
+    For a law that divides the seats in each part of the country by itself.
+
+    Parameters
+    ----------
+    seats : tuple of (str, int)
+        Each unit with the number of seats the law names for it.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If a unit is named twice.
+    """
+
+    seats: tuple[tuple[str, int], ...]
+    phases: ClassVar[frozenset[str] | None] = frozenset({"frame"})
+
+    def __post_init__(self) -> None:
+        units = [unit for unit, _ in self.seats]
+        if len(set(units)) != len(units):
+            raise StepError(f"{self.name}: a unit is named twice in {units}")
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return ()
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (SIZE_PER_UNIT, SIZE_CHAMBER, SIZE_MINIMUM)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        size = sum(seats for _, seats in self.seats)
+        return {"size_per_unit": dict(self.seats), "size_chamber": size, "size_minimum": size}
 
 
 @dataclass(frozen=True, kw_only=True)

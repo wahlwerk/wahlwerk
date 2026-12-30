@@ -9,17 +9,20 @@ from typing import ClassVar, cast
 
 from wahlwerk import calc
 from wahlwerk.engine import Loop, Rounds, Step
-from wahlwerk.errors import SeatsOutsideError, StepError
+from wahlwerk.errors import SeatsOutsideError, StepError, UnresolvedTieError
 from wahlwerk.facts import Fact
-from wahlwerk.model import Counts, Lot, UnitResult
+from wahlwerk.model import Counts, Hierarchy, Lot, UnitResult
 from wahlwerk.rules.election.facts import (
     ENTITLEMENT,
+    ENTITLEMENT_PER_LIST,
+    HIERARCHIES,
     LOT_ENTITLEMENT,
     LOTS,
     OVERHANG,
     SEATS_LIST,
     SEATS_TO_APPORTION,
     SIZE_CHAMBER,
+    SIZE_PER_UNIT,
     Method,
     count_seats,
     get_lot,
@@ -28,6 +31,7 @@ from wahlwerk.rules.shared import MANDATES_UNIT, SIZE_CAUCUS, get_counts_fact
 
 __all__ = [
     "ApportionSeats",
+    "ApportionSeatsPerUnit",
     "DeductUnitSeats",
     "RaiseByOverhang",
     "RaiseChamberSize",
@@ -39,9 +43,16 @@ __all__ = [
 ]
 
 
-def _count_outside(facts: Mapping[str, object], eligible: Fact) -> int:
-    """The units won by independents and by parties that take no part in the division."""
+def _count_outside(
+    facts: Mapping[str, object], eligible: Fact, *, keeps_party_seats: bool = True
+) -> int:
+    """The units won by independents and by parties that take no part in the division.
+
+    Without ``keeps_party_seats`` only the units won by independents are counted.
+    """
     winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+    if not keeps_party_seats:
+        return sum(1 for winner in winners if winner.party is None)
     parties = cast(Counts, facts[eligible.name]).compute_column_totals()
     return sum(1 for winner in winners if winner.party not in parties)
 
@@ -59,6 +70,10 @@ class SetSeatsToApportion(Step):
         The vote on the paper the step works on, e.g. ``zweitstimme``.
     level : str
         The level of the units the votes are summed to, e.g. ``land``.
+    keeps_party_seats : bool
+        Whether a party that takes no part in the division keeps the units it won. Where it
+        does not, only the seats of independent winners stand outside, and a later step
+        such as :class:`CoverUnitSeatsPerList` leaves the other winners without a seat.
     provision : str or None
         The provision of the law this step follows.
 
@@ -71,6 +86,7 @@ class SetSeatsToApportion(Step):
 
     section: str
     level: str
+    keeps_party_seats: bool = True
     phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
 
     def get_reads(self) -> tuple[Fact, ...]:
@@ -85,7 +101,9 @@ class SetSeatsToApportion(Step):
 
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         size = cast(int, facts["size_chamber"])
-        outside = _count_outside(facts, self.get_reads()[2])
+        outside = _count_outside(
+            facts, self.get_reads()[2], keeps_party_seats=self.keeps_party_seats
+        )
         if outside > size:
             raise SeatsOutsideError(
                 f"{self.name}: {outside} unit seats stand outside the division, more than "
@@ -187,6 +205,98 @@ class ApportionSeats(Step):
             )
         drawn = {party: seats[party] + (party in lot.winners) for party in seats}
         return {"entitlement": drawn, "lot_entitlement": (lot,)}
+
+
+@dataclass(frozen=True, kw_only=True)
+class ApportionSeatsPerUnit(Step):
+    """Divide the seats of each unit among the eligible parties by their votes there.
+
+    Every unit of ``level`` has its own seats and its own division; no vote counts in
+    another unit. The seats that independent winners and parties outside the division won
+    in a unit are taken off its seats first. A party then has a list in every unit it has
+    votes in, and what it is owed there is the entitlement of that list.
+
+    Parameters
+    ----------
+    method : callable
+        A formula of :mod:`wahlwerk.calc` that divides seats by votes.
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units that have seats of their own, e.g. ``land``.
+    hierarchy : str
+        The hierarchy that says in which of them a won unit lies.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If the units with votes are not the units the law gives seats.
+    SeatsOutsideError
+        If more seats stand outside the division in a unit than it has.
+    UnresolvedTieError
+        If the method cannot give the last seats of a unit without a draw. A lot for the
+        seats of one unit cannot be recorded yet.
+    """
+
+    method: Method
+    section: str
+    level: str
+    hierarchy: str = "electoral"
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (
+            get_counts_fact(self.section, self.level, "eligible party"),
+            SIZE_PER_UNIT,
+            MANDATES_UNIT,
+            HIERARCHIES,
+        )
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (SEATS_TO_APPORTION, ENTITLEMENT, ENTITLEMENT_PER_LIST)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        counts = cast(Counts, facts[self.get_reads()[0].name])
+        sizes = cast(dict[str, int], facts["size_per_unit"])
+        winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+        tree = cast(dict[str, Hierarchy], facts["hierarchies"])[self.hierarchy]
+        if set(counts.rows) != set(sizes):
+            raise StepError(
+                f"{self.name}: the law gives seats to {sorted(sizes)}, and votes are counted "
+                f"in {sorted(counts.rows)}"
+            )
+        parties = set(counts.compute_column_totals())
+        # the seats won outside the division, by the unit they lie in
+        outside = dict.fromkeys(sizes, 0)
+        for winner in winners:
+            if winner.party not in parties:
+                outside[tree.get_ancestor(winner.unit, self.level)] += 1
+        per_list: dict[str, dict[str | None, int]] = {party: {} for party in sorted(parties)}
+        for unit in sorted(sizes):
+            left = sizes[unit] - outside[unit]
+            if left < 0:
+                raise SeatsOutsideError(
+                    f"{self.name}: {outside[unit]} unit seats stand outside the division in "
+                    f"{unit!r}, more than its {sizes[unit]} seats",
+                    outside=outside[unit],
+                    size=sizes[unit],
+                )
+            votes = {party: count for party, count in counts.rows[unit].items() if count}
+            seats, tied = self.method(votes, left)
+            if tied:
+                raise UnresolvedTieError(
+                    f"{self.name}: {sorted(tied)} have the same claim to the last seats of "
+                    f"{unit!r}; a lot for the seats of one unit cannot be recorded yet"
+                )
+            for party in votes:
+                per_list[party][unit] = seats[party]
+        return {
+            "seats_to_apportion": sum(sizes.values()) - sum(outside.values()),
+            "entitlement": {party: sum(lists.values()) for party, lists in per_list.items()},
+            "entitlement_per_list": per_list,
+        }
 
 
 @dataclass(frozen=True, kw_only=True)

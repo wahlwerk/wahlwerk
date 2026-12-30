@@ -14,11 +14,13 @@ from functools import partial
 
 from wahlwerk import Trace, calc, run_protocol
 from wahlwerk.draw import draw_chamber, draw_disproportionality, draw_protocol, draw_shares
+from wahlwerk.facts import Fact
 from wahlwerk.model import (
     Chamber,
     Counts,
     Departure,
     Division,
+    Hierarchy,
     Mandate,
     Reserve,
     ReserveList,
@@ -28,18 +30,22 @@ from wahlwerk.rules import (
     CHAMBER,
     DIVISION,
     EVENT,
+    HIERARCHIES,
     MANDATES_UNIT,
     RESERVES,
     SIZE_MINIMUM,
     AdmitEveryParty,
     ApplyThreshold,
     ApportionSeats,
+    ApportionSeatsPerUnit,
     CountBallot,
     CountBallotByCaucus,
+    CoverUnitSeatsPerList,
     DecideByMajority,
     FillFromReserve,
     FormChamber,
     RepeatBallots,
+    SetChamberSizePerUnit,
     VacateSeat,
     compute_decision,
     get_counts_fact,
@@ -165,6 +171,50 @@ plan = draw_protocol(
     ]
 )
 print("drawing:", len(str(plan)), "characters of SVG")
+
+# %% Seats that are divided in each part of the country by itself
+per_unit = run_protocol(
+    [
+        SetChamberSizePerUnit(seats=(("north", 3), ("south", 2))),
+        ApportionSeatsPerUnit(method=calc.compute_d_hondt, section="list", level="district"),
+    ],
+    {
+        get_counts_fact("list", "district", "eligible party"): Counts(
+            "list",
+            "district",
+            "eligible party",
+            {"north": {"red": 60, "blue": 30}, "south": {"red": 10, "blue": 40}},
+        ),
+        MANDATES_UNIT: (),
+        HIERARCHIES: {
+            "electoral": Hierarchy(
+                "electoral", {"north": ("district", None), "south": ("district", None)}
+            )
+        },
+    },
+)
+print("per unit:", per_unit.get_fact("entitlement_per_list"))
+
+# %% Winners who are seated only as far as the list of their place covers them
+cover = run_protocol(
+    [CoverUnitSeatsPerList(section="person", level_unit="seat", level="district")],
+    {
+        Fact("entitlement_per_list", dict, "Seats."): {"red": {"north": 1}},
+        MANDATES_UNIT: (UnitResult("n1", "ada", "red", 60), UnitResult("n2", "bo", "red", 40)),
+        HIERARCHIES: {
+            "electoral": Hierarchy(
+                "electoral",
+                {"north": ("district", None), "n1": ("seat", "north"), "n2": ("seat", "north")},
+            )
+        },
+        get_counts_fact("person", "seat", "option"): Counts(
+            "person", "seat", "option", {"n1": {"ada": 60, "cy": 40}, "n2": {"bo": 40, "di": 39}}
+        ),
+    },
+)
+seated = cover.get_fact("mandates_unit")
+assert isinstance(seated, tuple)
+print("seated:", [winner.unit for winner in seated])
 
 # %% A party that divides its seats among its lists: again only numbers
 print("among its lists:", calc.compute_largest_remainder({"north": 600, "south": 300}, 4))

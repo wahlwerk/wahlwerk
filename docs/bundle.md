@@ -103,8 +103,11 @@ out the steps that would have found the winners (`wahlwerk.rules.leave_out_secti
 ## official and as_found
 
 `official/` holds the published result the engine is compared with (the seats), and
-`as_found/` the published files the bundle was made from. Both are kept byte for byte,
-and nothing reads or writes them.
+`as_found/` the published files the bundle was made from. The published files are kept
+byte for byte, and the reader does not open them. Where the seats stand in a large
+published file, the maker may write them out beside it as `official/seats.csv` (unit,
+option, seats, and of them those won in a unit and those from a list); the README of the
+folder says what the table was taken from.
 
 ## What the reader refuses
 

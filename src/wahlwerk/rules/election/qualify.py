@@ -155,6 +155,9 @@ class ApplyThreshold(Step):
         the valid votes only.
     number_unit_seats : int or None
         The unit seats that do in place of the share, ``None`` if the law has no such rule.
+    exempt : tuple of str
+        The parties the share is not asked of, e.g. those of a national minority. They take
+        part with whatever votes they have.
     provision : str or None
         The provision of the law this step follows.
 
@@ -169,6 +172,7 @@ class ApplyThreshold(Step):
     level: str
     counts_invalid: bool = False
     number_unit_seats: int | None = None
+    exempt: tuple[str, ...] = ()
     phases: ClassVar[frozenset[str] | None] = frozenset({"qualify"})
 
     def get_reads(self) -> tuple[Fact, ...]:
@@ -193,6 +197,7 @@ class ApplyThreshold(Step):
             winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
             won = Counter(winner.party for winner in winners)
             passed |= {party for party in votes if won[party] >= self.number_unit_seats}
+        passed |= {party for party in self.exempt if party in votes}
         return {self.get_writes()[0].name: _keep(self, counts, passed, self.share)}
 
     def get_stand_in(self) -> Step:
@@ -203,9 +208,8 @@ class ApplyThreshold(Step):
 class ApplyThresholdPerPart(Step):
     """Keep the parties with at least ``share`` of the votes cast in one part of the area.
 
-    One part is enough, and the party then takes part with its votes everywhere. The share is
-    taken of all votes cast in the part, invalid ones included. A party with enough unit
-    seats, wherever they lie, takes part as well.
+    One part is enough, and the party then takes part with its votes everywhere. A party with
+    enough unit seats, wherever they lie, takes part as well.
 
     Parameters
     ----------
@@ -219,6 +223,9 @@ class ApplyThresholdPerPart(Step):
         The level of the parts the share is reached in.
     number_unit_seats : int
         The unit seats that do in place of the share.
+    counts_invalid : bool
+        Whether the share is taken of all votes cast in the part, invalid ones included, and
+        not of the valid votes only.
     provision : str or None
         The provision of the law this step follows.
 
@@ -233,22 +240,24 @@ class ApplyThresholdPerPart(Step):
     level: str
     part: str
     number_unit_seats: int
+    counts_invalid: bool = True
     phases: ClassVar[frozenset[str] | None] = frozenset({"qualify"})
 
     def get_reads(self) -> tuple[Fact, ...]:
-        return (
+        reads = (
             get_counts_fact(self.section, self.level, "party"),
             get_counts_fact(self.section, self.part, "party"),
-            get_cast_per_unit_fact(self.section, self.part),
             MANDATES_UNIT,
         )
+        if self.counts_invalid:
+            return (*reads, get_cast_per_unit_fact(self.section, self.part))
+        return reads
 
     def get_writes(self) -> tuple[Fact, ...]:
         return (get_counts_fact(self.section, self.level, "eligible party"),)
 
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         counts, per_part = (cast(Counts, facts[fact.name]) for fact in self.get_reads()[:2])
-        cast_votes = cast(dict[str, int], facts[self.get_reads()[2].name])
         winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
         won = Counter(winner.party for winner in winners)
         passed = {
@@ -257,7 +266,10 @@ class ApplyThresholdPerPart(Step):
             if won[party] >= self.number_unit_seats
         }
         for part, votes in per_part.rows.items():
-            passed |= set(calc.compute_passing_share(votes, self.share, total=cast_votes[part]))
+            total = sum(votes.values())
+            if self.counts_invalid:
+                total = cast(dict[str, int], facts[self.get_reads()[3].name])[part]
+            passed |= set(calc.compute_passing_share(votes, self.share, total=total))
         return {self.get_writes()[0].name: _keep(self, counts, passed, self.share)}
 
     def get_stand_in(self) -> Step:

@@ -6,9 +6,12 @@ to, the excess is its overhang, and a law may raise the chamber to level it.
 
 ## Rules that always hold
 
-- A unit seat is never taken away.
+- A unit seat is never taken away, unless the law seats the winner of a unit only where the
+  seats of the party cover it ([list](list.md)). Such a law knows no overhang.
 - The unit seats of independent winners and of parties below the threshold stand
-  outside the division and are taken off the chamber size first.
+  outside the division and are taken off the chamber size first. Where a party below
+  the threshold does not keep the units it won, only those of independent winners do
+  (`keeps_party_seats=False`).
 - The chamber has its size plus the overhang that is left.
 
 ## In the code

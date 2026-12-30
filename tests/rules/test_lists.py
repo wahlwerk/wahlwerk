@@ -25,10 +25,14 @@ from wahlwerk.rules import (
     MANDATES_UNIT,
     ApplyThreshold,
     ApplyThresholdPerPart,
+    ApportionSeatsPerUnit,
     ApportionToLists,
+    CoverUnitSeatsPerList,
     DeductUnitSeatsPerList,
     RaiseListsByVotesLeft,
     RaiseListsFromUnitSeats,
+    SetChamberSizePerUnit,
+    SetSeatsToApportion,
     SumCastVotes,
     SumCastVotesPerUnit,
     get_cast_fact,
@@ -360,3 +364,140 @@ def test_a_law_gets_the_lists_only_if_it_asks_for_them() -> None:
     assert get_election_inputs(bundle, (LISTS,)) == {LISTS: RED_PER_DISTRICT}
     with pytest.raises(MissingFactError, match="chamber"):
         get_election_inputs(bundle, (CHAMBER,))
+
+
+def cover(
+    owed: dict[str, dict[str | None, int]], won: list[tuple[str, str | None, int, int]]
+) -> Trace:
+    """Run the cover step on winners given as unit, party, own votes and votes of the unit."""
+    winners = tuple(
+        UnitResult(unit, party or "alone", party, votes) for unit, party, votes, _ in won
+    )
+    counts = {
+        unit: {party or "alone": votes, "others": total - votes}
+        for unit, party, votes, total in won
+    }
+    return run_protocol(
+        [CoverUnitSeatsPerList(section="person", level_unit="seat", level="district")],
+        {
+            Fact("entitlement_per_list", dict, "Seats."): owed,
+            MANDATES_UNIT: winners,
+            HIERARCHIES: {"electoral": TREE},
+            get_counts_fact("person", "seat", "option"): Counts("person", "seat", "option", counts),
+        },
+    )
+
+
+def winners_of(trace: Trace, fact: str) -> list[UnitResult]:
+    results = trace.get_fact(fact)
+    assert isinstance(results, tuple)
+    return list(results)
+
+
+def test_winners_are_seated_by_their_share_as_far_as_the_list_covers_them() -> None:
+    # 45 of 100 is a larger share than 400 of 1000, so north-2 goes before north-1
+    trace = cover(
+        {"red": {"north": 2, "south": 3}},
+        [
+            ("north-1", "red", 400, 1000),
+            ("north-2", "red", 45, 100),
+            ("north-3", "red", 50, 100),
+            ("south-1", "red", 30, 100),
+        ],
+    )
+    assert [w.unit for w in winners_of(trace, "mandates_unit")] == ["north-2", "north-3", "south-1"]
+    assert [w.unit for w in winners_of(trace, "winners_without_seat")] == ["north-1"]
+    assert trace.get_fact("seats_per_list") == {"red": {"north": 0, "south": 2}}
+    assert trace.get_fact("seats_list") == {"red": 2}
+    assert trace.get_fact("overhang") == {}
+
+
+def test_an_independent_winner_is_seated_and_one_of_a_party_outside_is_not() -> None:
+    trace = cover(
+        {"red": {"north": 1}},
+        [("north-1", None, 40, 100), ("north-2", "grey", 60, 100), ("south-1", "red", 60, 100)],
+    )
+    assert [w.unit for w in winners_of(trace, "mandates_unit")] == ["north-1"]
+    # red has no list in the south, so nothing covers its winner there
+    assert [w.party for w in winners_of(trace, "winners_without_seat")] == ["grey", "red"]
+    assert trace.get_fact("seats_list") == {"red": 1}
+
+
+def test_a_tie_for_the_last_covered_seat_stops_the_run() -> None:
+    with pytest.raises(UnresolvedTieError, match="north-1.*north-2"):
+        cover({"red": {"north": 1}}, [("north-1", "red", 50, 100), ("north-2", "red", 5, 10)])
+
+
+def test_a_party_can_be_exempt_from_the_share() -> None:
+    step = ApplyThreshold(
+        share=Fraction(5, 100), section="list", level="land", exempt=("grey", "x")
+    )
+    counts = Counts("list", "land", "party", {"x": {"red": 94, "green": 5, "grey": 1}})
+    trace = run_protocol([step], {get_counts_fact("list", "land", "party"): counts})
+    kept = trace.get_fact("list per land and eligible party")
+    assert isinstance(kept, Counts)
+    assert set(kept.compute_column_totals()) == {"red", "green", "grey"}
+
+
+@pytest.mark.parametrize(("keeps_party_seats", "left"), [(True, 7), (False, 9)])
+def test_which_unit_seats_stand_outside_the_division(keeps_party_seats: bool, left: int) -> None:
+    step = SetSeatsToApportion(section="list", level="land", keeps_party_seats=keeps_party_seats)
+    winners = (
+        UnitResult("a", "ada", None, 1),
+        UnitResult("b", "bo", "grey", 1),
+        UnitResult("c", "cy", "grey", 1),
+        UnitResult("d", "di", "red", 1),
+    )
+    trace = run_protocol(
+        [step],
+        {
+            Fact("size_chamber", int, "Seats."): 10,
+            MANDATES_UNIT: winners,
+            get_counts_fact("list", "land", "eligible party"): Counts(
+                "list", "land", "eligible party", {"x": {"red": 90}}
+            ),
+        },
+    )
+    assert trace.get_fact("seats_to_apportion") == left
+
+
+def divide_per_unit(sizes: dict[str, int], winners: tuple[UnitResult, ...] = ()) -> Trace:
+    """Divide the seats of each district by the votes of ROWS in it."""
+    return run_protocol(
+        [
+            SetChamberSizePerUnit(seats=tuple(sizes.items())),
+            ApportionSeatsPerUnit(method=calc.compute_d_hondt, section="list", level="district"),
+        ],
+        {
+            VOTES: Counts("list", "district", "eligible party", ROWS),
+            MANDATES_UNIT: winners,
+            HIERARCHIES: {"electoral": TREE},
+        },
+    )
+
+
+def test_each_unit_divides_its_own_seats_by_its_own_votes() -> None:
+    trace = divide_per_unit({"north": 3, "south": 4, "west": 2})
+    assert trace.get_fact("size_chamber") == 9
+    assert trace.get_fact("entitlement_per_list") == {
+        "blue": {"north": 1, "south": 1, "west": 1},
+        "red": {"north": 2, "south": 3, "west": 1},
+    }
+    assert trace.get_fact("entitlement") == {"blue": 3, "red": 6}
+
+
+def test_a_seat_won_outside_the_division_is_taken_off_its_own_unit() -> None:
+    alone = (UnitResult("south-1", "ada", None, 1),)
+    trace = divide_per_unit({"north": 3, "south": 5, "west": 2}, alone)
+    owed = trace.get_fact("entitlement_per_list")
+    assert isinstance(owed, dict)
+    # the south divides four seats, as without the winner it divided four of four
+    assert (owed["red"]["south"], owed["blue"]["south"], owed["red"]["north"]) == (3, 1, 2)
+    assert trace.get_fact("seats_to_apportion") == 9
+
+
+def test_seats_for_a_unit_without_votes_and_a_tie_in_a_unit_stop_the_run() -> None:
+    with pytest.raises(StepError, match="gives seats to"):
+        divide_per_unit({"north": 3, "south": 4})
+    with pytest.raises(UnresolvedTieError, match="'west'"):
+        divide_per_unit({"north": 3, "south": 4, "west": 1})

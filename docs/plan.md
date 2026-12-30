@@ -175,7 +175,11 @@ The archive has 48 elections: ten of the Abgeordnetenhaus von Berlin, nine of th
 Mecklenburg-Vorpommern, two of the Landtag of Sachsen-Anhalt, five of the House of Commons and
 the 21 of the Bundestag from 1949 to 2025, that of 2021 also as it stood after the repeat in
 parts of Berlin. All ten of Berlin and all five of the House of Commons can be run.
-The elections of the Bundestag are on record only: no electoral law of the Bund is built yet.
+Seventeen of the Bundestag run under the law of their day and give the published seats of every
+Land: 1953 under the Wahlgesetz of that year, 1957 to 2009 under seven versions of the
+Bundeswahlgesetz, and 2025 under the law of 2023. Four are on record only. 1949 needs the three
+Länder of the south-west, which the bundle holds as one. 2013, 2017 and 2021 need the population
+of each Land and steps that raise the Bundestag as the laws of 2013 and 2020 did.
 The 24 elections of a Bundeskanzler and the two constructive votes of no confidence run under
 Art. 63 and 67 GG, on a chamber typed in as a number of seats.
 The texts of its law before 2006 were found in part only, which its pages say row by row.

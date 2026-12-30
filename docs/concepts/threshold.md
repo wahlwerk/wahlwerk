@@ -9,6 +9,8 @@ that does not pass keeps the unit seats it won, but gets no seat from the divisi
 - The share is taken of the valid votes for parties in that section, or, where the law says
   so, of all votes cast in it, the invalid ones included.
 - A law can let a number of unit seats do in place of the share.
+- A law can ask no share of some parties, such as those of a national minority. They take
+  part with the votes they have (`exempt`).
 - A law can ask for the share in one part of the area only. A party that reaches it in any part
   takes part with its votes everywhere.
 - If no party passes, the run stops.

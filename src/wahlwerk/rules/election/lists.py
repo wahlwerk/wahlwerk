@@ -26,12 +26,14 @@ from wahlwerk.rules.election.facts import (
     OVERHANG,
     SEATS_LIST,
     SEATS_PER_LIST,
+    WINNERS_WITHOUT_SEAT,
     Method,
 )
 from wahlwerk.rules.shared import MANDATES_UNIT, get_counts_fact
 
 __all__ = [
     "ApportionToLists",
+    "CoverUnitSeatsPerList",
     "DeductUnitSeatsPerList",
     "RaiseListsByVotesLeft",
     "RaiseListsFromUnitSeats",
@@ -196,6 +198,106 @@ class DeductUnitSeatsPerList(Step):
             "held_per_list": held,
             "seats_list": {party: sum(lists.values()) for party, lists in filled.items()},
             "overhang": {party: seats for party, seats in overhang.items() if seats},
+        }
+
+
+@dataclass(frozen=True, kw_only=True)
+class CoverUnitSeatsPerList(Step):
+    """Seat the unit winners of a party only as far as the seats of its list cover them.
+
+    The winners of a party in the units of one list are put in the order of their share of
+    the votes of their unit, the largest first. As many of them are seated as the list is
+    owed seats. The others get no seat, and their units send nobody. What a list is owed
+    beyond its seated winners is filled from the list, so no party holds overhang.
+
+    An independent winner is seated. The winner of a party that takes no part in the
+    division is not: no seats cover it.
+
+    Parameters
+    ----------
+    section : str
+        The vote the units are won with, e.g. ``erststimme``.
+    level_unit : str
+        The level of the units that are won, e.g. ``wahlkreis``.
+    level : str
+        The level of the units that have lists.
+    hierarchy : str
+        The hierarchy that says in which of them a won unit lies.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    UnresolvedTieError
+        If the last seat of a list lies between winners with the same share of the votes.
+        A lot between them cannot be recorded yet.
+    """
+
+    section: str
+    level_unit: str
+    level: str
+    hierarchy: str = "electoral"
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (
+            ENTITLEMENT_PER_LIST,
+            MANDATES_UNIT,
+            HIERARCHIES,
+            get_counts_fact(self.section, self.level_unit, "option"),
+        )
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (
+            MANDATES_UNIT,
+            WINNERS_WITHOUT_SEAT,
+            SEATS_PER_LIST,
+            HELD_PER_LIST,
+            SEATS_LIST,
+            OVERHANG,
+        )
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        owed = cast(SeatsPerList, facts["entitlement_per_list"])
+        winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+        tree = cast(dict[str, Hierarchy], facts["hierarchies"])[self.hierarchy]
+        counts = cast(Counts, facts[self.get_reads()[3].name])
+        # the winners of each list, with their share of the votes of their unit
+        by_list: dict[tuple[str, str | None], list[tuple[Fraction, UnitResult]]] = {}
+        seated: set[str] = set()
+        for winner in winners:
+            if winner.party is None:
+                seated.add(winner.unit)
+            elif winner.party in owed:
+                lists = owed[winner.party]
+                place = None if None in lists else tree.get_ancestor(winner.unit, self.level)
+                share = Fraction(winner.votes, sum(counts.rows[winner.unit].values()))
+                by_list.setdefault((winner.party, place), []).append((share, winner))
+        for (party, place), ranked in by_list.items():
+            ranked.sort(key=lambda entry: entry[0], reverse=True)
+            cover = owed[party][place] if place in owed[party] else 0
+            if 0 < cover < len(ranked) and ranked[cover - 1][0] == ranked[cover][0]:
+                tied = sorted(w.unit for share, w in ranked if share == ranked[cover][0])
+                raise UnresolvedTieError(
+                    f"{self.name}: the winners of {party!r} in {tied} have the same share of "
+                    f"the votes, and the list has no seat for all of them; a lot between "
+                    "winners cannot be recorded yet"
+                )
+            seated |= {winner.unit for _, winner in ranked[:cover]}
+        filled: SeatsPerList = {}
+        for party, lists in owed.items():
+            taken = {place: 0 for place in lists}
+            for (owner, place), ranked in by_list.items():
+                if owner == party and place in taken:
+                    taken[place] = sum(1 for _, winner in ranked if winner.unit in seated)
+            filled[party] = {place: lists[place] - taken[place] for place in lists}
+        return {
+            "mandates_unit": tuple(w for w in winners if w.unit in seated),
+            "winners_without_seat": tuple(w for w in winners if w.unit not in seated),
+            "seats_per_list": filled,
+            "held_per_list": {party: dict(lists) for party, lists in owed.items()},
+            "seats_list": {party: sum(lists.values()) for party, lists in filled.items()},
+            "overhang": {},
         }
 
 

@@ -27,6 +27,8 @@ __all__ = [
     "SEATS_TO_APPORTION",
     "SIZE_CHAMBER",
     "SIZE_MINIMUM",
+    "SIZE_PER_UNIT",
+    "WINNERS_WITHOUT_SEAT",
     "TALLY",
     "count_seats",
     "get_cast_fact",
@@ -58,6 +60,9 @@ per unit names :data:`LISTS` beside them."""
 
 SIZE_CHAMBER = Fact("size_chamber", int, "The seats the chamber has before overhang is added.")
 
+SIZE_PER_UNIT = Fact(
+    "size_per_unit", dict, "The seats the law gives each unit, before overhang is added."
+)
 SIZE_MINIMUM = Fact("size_minimum", int, "The seats the law gives the chamber at least.")
 
 SEATS_TO_APPORTION = Fact("seats_to_apportion", int, "The seats divided among the parties.")
@@ -89,6 +94,11 @@ HELD_PER_LIST = Fact(
     "unit seats if these are more.",
 )
 
+WINNERS_WITHOUT_SEAT = Fact(
+    "winners_without_seat",
+    tuple,
+    "The winners of a unit who get no seat, because the seats of their party do not cover them.",
+)
 SEATS_PER_LIST = Fact(
     "seats_per_list", dict, "For every party the seats that are filled from each of its lists."
 )
