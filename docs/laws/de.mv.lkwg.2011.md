@@ -12,10 +12,18 @@ the Verfassung in the version in force since 21 February 2025. The files are rec
 in `wahlwerk-data/laws/de.mv.lkwg.2011/source.toml` and
 `wahlwerk-data/laws/de.mv.verf.2025/source.toml`.
 
-Sec. 57 and 58 were also compared with the version last amended on 28 January 2021,
-which governed the election of 2021: the wording is the same. The versions in force
-for the elections of 2011 and 2016 were not read; that the two sections are unchanged
-since 2011 is a claim of the first engine.
+One law object covers the elections of 2011, 2016, 2021 and 2026, because the rules it
+is built from have not changed since the law came into force:
+
+- Sec. 57 and 58: the table of contents of the text named above gives the day from which
+  each section is valid in its present wording. For both it is 1 January 2011. Sections
+  that were amended carry a later day there (Sec. 46 and 55: 17 January 2015).
+- Art. 20 (2) of the Verfassung: the edition of 2025 lists all seven amendments since
+  1993 with the articles they changed. Art. 20 is not among them.
+
+The wording of Sec. 57 and 58 was also compared with the version last amended on
+28 January 2021 and is the same. The texts as they stood in 2011 and 2016 were not read
+themselves; the two lists were read on 2026-12-30.
 
 ## Provisions
 
