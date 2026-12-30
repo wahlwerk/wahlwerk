@@ -48,7 +48,7 @@ These were compared with the formula in the work on 2026-12-30, and they agree:
 | `compute_rose` | Gallagher 1991, p. 38, which gives it as 100 less Loosemore-Hanby and names Mackie and Rose. The almanac itself was not read. |
 | `compute_cox_shugart` | Cox and Shugart 1991, p. 350: the slope of the regression of seat share on vote share. They say that Rae used it in 1967, and that it works less well where the relation is not a line. |
 | `compute_volatility` | Pedersen 1979, p. 4. He counts from 0 to 100, here from 0 to 1. |
-| `compute_nationalization`, `compute_system_nationalization` | Jones and Mainwaring 2003, read as Kellogg Institute Working Paper 304 (appendix and note 7), not in the published version. |
+| `compute_nationalization`, `compute_system_nationalization` | Jones and Mainwaring 2003, p. 142, the example on pp. 161 and 162, and note 7 for the whole system. |
 | `compute_nationalization_golosov` | Golosov 2016, equation 4: 1 less his coefficient of party regionalization. |
 | `compute_effective_number_of_order`, `compute_renyi` | Hill 1973, p. 428. He takes the entropy with an order from Rényi 1961, which was not read. |
 | `compute_entropy` | Shannon 1948, p. 393, in the first of the two parts. The unit is free; here it is the natural logarithm. |
