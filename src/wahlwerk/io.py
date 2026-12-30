@@ -35,6 +35,7 @@ TALLY_COLUMNS = ("unit", "kind", "section", "channel", "option", "count")
 OPTION_COLUMNS = ("option", "party")
 UNIT_COLUMNS = ("unit", "level", "parent")
 BALLOT_COLUMNS = ("ballot", "option", "count")
+CHOICE_COLUMNS = ("ballot", "mandate", "option")
 
 SOURCE_FIELDS = ("publisher", "title", "url", "licence", "retrieved", "sha256")
 """What the source of a bundle should say before the bundle is published. A missing
@@ -312,7 +313,8 @@ def read_division(directory: str | Path) -> Division:
 
     The folder holds ``division.toml`` (body, date, matter, subject, options, candidates,
     whether the vote was secret, the source) and ``ballots.csv`` with the columns
-    ``ballot,option,count``.
+    ``ballot,option,count``. A named vote has ``choices.csv`` instead, with the columns
+    ``ballot,mandate,option``; the counts are then added up from it.
 
     Raises
     ------
@@ -332,14 +334,32 @@ def read_division(directory: str | Path) -> Division:
     if not isinstance(is_secret, bool):
         raise InputError(f"{where}: 'secret' must be true or false, got {is_secret!r}")
     ballots: dict[int, dict[str, int]] = {}
-    path = root / "ballots.csv"
-    for number, (ballot, option, count) in _rows(path, BALLOT_COLUMNS):
-        if not (ballot.isascii() and ballot.isdigit() and count.isascii() and count.isdigit()):
-            raise InputError(f"{path}, row {number}: ballot and count must be whole numbers")
-        votes = ballots.setdefault(int(ballot), {})
-        if not option or option in votes:
-            raise InputError(f"{path}, row {number}: option {option!r} is empty or listed twice")
-        votes[option] = int(count)
+    choices: dict[int, dict[str, str]] = {}
+    path = root / "choices.csv"
+    if path.is_file():
+        if (root / "ballots.csv").exists():
+            raise InputError(f"{root}: a division has choices.csv or ballots.csv, not both")
+        # a named vote: one row per mandate and ballot, the counts follow from them
+        for number, (ballot, mandate, option) in _rows(path, CHOICE_COLUMNS):
+            if not (ballot.isascii() and ballot.isdigit()) or not mandate or not option:
+                raise InputError(f"{path}, row {number}: ballot, mandate and option must be given")
+            chosen = choices.setdefault(int(ballot), {})
+            if mandate in chosen:
+                raise InputError(f"{path}, row {number}: mandate {mandate!r} votes twice")
+            chosen[mandate] = option
+            votes = ballots.setdefault(int(ballot), {})
+            votes[option] = votes[option] + 1 if option in votes else 1
+    else:
+        path = root / "ballots.csv"
+        for number, (ballot, option, count) in _rows(path, BALLOT_COLUMNS):
+            if not (ballot.isascii() and ballot.isdigit() and count.isascii() and count.isdigit()):
+                raise InputError(f"{path}, row {number}: ballot and count must be whole numbers")
+            votes = ballots.setdefault(int(ballot), {})
+            if not option or option in votes:
+                raise InputError(
+                    f"{path}, row {number}: option {option!r} is empty or listed twice"
+                )
+            votes[option] = int(count)
     if sorted(ballots) != list(range(1, len(ballots) + 1)):
         raise InputError(f"{path}: the ballots must be numbered 1, 2, 3, got {sorted(ballots)}")
     try:
@@ -353,6 +373,7 @@ def read_division(directory: str | Path) -> Division:
             ballots=tuple(ballots[number] for number in sorted(ballots)),
             is_secret=is_secret,
             parties={str(k): str(v) for k, v in _table(declared, "parties", where).items()},
+            choices=tuple(choices[number] for number in sorted(choices)),
         )
     except InputError as error:
         raise InputError(f"{root}: {error}") from error
@@ -378,6 +399,17 @@ def write_division(
         if table:
             lines += ["", f"[{name}]", *(f"{key} = {_toml(value)}" for key, value in table.items())]
     (root / "division.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if division.choices:
+        _write_csv(
+            root / "choices.csv",
+            CHOICE_COLUMNS,
+            (
+                (number, mandate, option)
+                for number, chosen in enumerate(division.choices, start=1)
+                for mandate, option in chosen.items()
+            ),
+        )
+        return
     _write_csv(
         root / "ballots.csv",
         BALLOT_COLUMNS,

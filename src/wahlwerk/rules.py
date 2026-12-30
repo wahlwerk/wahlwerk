@@ -33,7 +33,7 @@ from fractions import Fraction
 from typing import ClassVar, cast
 
 from wahlwerk import calc
-from wahlwerk.engine import Loop, Rounds, Step
+from wahlwerk.engine import Loop, Rounds, Skipped, Step
 from wahlwerk.errors import StepError, UnresolvedTieError
 from wahlwerk.facts import Fact
 from wahlwerk.io import Bundle
@@ -56,7 +56,9 @@ __all__ = [
     "DIVISION",
     "NUMBER_BALLOT",
     "VOTES_BALLOT",
+    "VOTES_BY_CAUCUS",
     "CountBallot",
+    "CountBallotByCaucus",
     "DecideByMajority",
     "RepeatBallots",
     "SIZE_CHAMBER",
@@ -117,6 +119,9 @@ DIVISION = Fact("division", Division, "The recorded votes of the chamber on one 
 NUMBER_BALLOT = Fact("number_ballot", int, "The ballot that is being counted, from 1.")
 VOTES_BALLOT = Fact("votes_ballot", dict, "The votes per option in the ballot counted.")
 DECISION = Fact("decision", Decision, "What the last ballot decided.")
+VOTES_BY_CAUCUS = Fact(
+    "votes_by_caucus", dict, "Per caucus, the votes per option in the ballot counted."
+)
 
 
 def get_counts_fact(section: str, level: str, by: str) -> Fact:
@@ -681,7 +686,8 @@ class CountBallot(Step):
     Raises
     ------
     StepError
-        If more votes are on record than the chamber has members.
+        If more votes are on record than the chamber has members, or a named vote
+        holds the choice of a mandate the chamber does not have.
     """
 
     phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
@@ -697,12 +703,53 @@ class CountBallot(Step):
         number = cast(int, facts["number_ballot"])
         members = cast(Chamber, facts["chamber"]).size
         votes = dict(division.ballots[number - 1])
+        if division.choices:
+            seats = {mandate.id for mandate in cast(Chamber, facts["chamber"]).mandates}
+            strangers = sorted(set(division.choices[number - 1]) - seats)
+            if strangers:
+                raise StepError(
+                    f"{self.name}: ballot {number} records the choice of {strangers[:3]}, "
+                    "which are not mandates of the chamber"
+                )
         if _total(votes) > members:
             raise StepError(
                 f"{self.name}: ballot {number} records {_total(votes)} votes, "
                 f"the chamber has {members} members"
             )
         return {"votes_ballot": votes}
+
+
+@dataclass(frozen=True, kw_only=True)
+class CountBallotByCaucus(Step):
+    """Add up a named ballot per caucus: how the members of each caucus voted.
+
+    A vote on record as counts only cannot be split this way; the step then records
+    that it was skipped. Mandates in no caucus are counted under ``none``.
+
+    Parameters
+    ----------
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    phases: ClassVar[frozenset[str] | None] = frozenset({"ballot"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (DIVISION, NUMBER_BALLOT, CHAMBER)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (VOTES_BY_CAUCUS,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object] | Skipped:
+        division = cast(Division, facts["division"])
+        chamber = cast(Chamber, facts["chamber"])
+        if not division.choices:
+            return Skipped("the vote is on record as counts only")
+        split: dict[str, dict[str, int]] = {}
+        for mandate, option in division.choices[cast(int, facts["number_ballot"]) - 1].items():
+            votes = split.setdefault(chamber.get_caucus_of(mandate) or "none", {})
+            votes[option] = votes[option] + 1 if option in votes else 1
+        return {"votes_by_caucus": split}
 
 
 @dataclass(frozen=True, kw_only=True)

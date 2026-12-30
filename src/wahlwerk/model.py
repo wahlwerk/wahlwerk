@@ -14,6 +14,7 @@ from wahlwerk.errors import InputError
 
 __all__ = [
     "VOTES",
+    "Caucus",
     "Chamber",
     "Counts",
     "Decision",
@@ -303,16 +304,36 @@ class Mandate:
         The party the seat belongs to, ``None`` for an independent member.
     won_in : str or None
         The unit the seat was won in, ``None`` for a seat from a list.
+    holder : str or None
+        Who holds the seat, ``None`` while that is not on record. A placeholder such
+        as ``cdu01`` stands for a member whose name is not on record.
     """
 
     id: str
     party: str | None
     won_in: str | None
+    holder: str | None = None
+
+
+@dataclass(frozen=True)
+class Caucus:
+    """A group of mandates that act together in a chamber.
+
+    Parameters
+    ----------
+    id : str
+        The key of the caucus.
+    mandates : frozenset of str
+        The ids of its mandates.
+    """
+
+    id: str
+    mandates: frozenset[str]
 
 
 @dataclass(frozen=True)
 class Chamber:
-    """The mandates of a body at one time.
+    """The mandates of a body at one time, and the caucuses they form.
 
     Parameters
     ----------
@@ -320,16 +341,39 @@ class Chamber:
         Every seat, each once.
     size_minimum : int or None
         The number of seats the law gives the body at least, where it says so.
+    caucuses : tuple of Caucus
+        The caucuses on record. A mandate is in at most one.
+
+    Raises
+    ------
+    InputError
+        If a mandate or a holder appears twice, or a caucus is empty, named twice,
+        or holds a mandate the chamber does not have or another caucus already has.
     """
 
     mandates: tuple[Mandate, ...]
     size_minimum: int | None = None
+    caucuses: tuple[Caucus, ...] = ()
 
     def __post_init__(self) -> None:
-        ids = [mandate.id for mandate in self.mandates]
-        twice = sorted({key for key in ids if ids.count(key) > 1})
-        if twice:
-            raise InputError(f"a chamber holds each mandate once; twice: {twice[:3]}")
+        for what, keys in (
+            ("mandate", [mandate.id for mandate in self.mandates]),
+            ("holder", [mandate.holder for mandate in self.mandates if mandate.holder]),
+            ("caucus", [caucus.id for caucus in self.caucuses]),
+        ):
+            twice = sorted({key for key in keys if keys.count(key) > 1})
+            if twice:
+                raise InputError(f"a chamber holds each {what} once; twice: {twice[:3]}")
+        known = {mandate.id for mandate in self.mandates}
+        taken: set[str] = set()
+        for caucus in self.caucuses:
+            wrong = sorted(caucus.mandates - known) + sorted(caucus.mandates & taken)
+            if not caucus.mandates or wrong:
+                raise InputError(
+                    f"caucus {caucus.id!r} is empty or holds mandates that are not in the "
+                    f"chamber or already in another caucus: {wrong[:3]}"
+                )
+            taken |= caucus.mandates
 
     @property
     def size(self) -> int:
@@ -342,6 +386,57 @@ class Chamber:
         for mandate in self.mandates:
             seats[mandate.party] = seats[mandate.party] + 1 if mandate.party in seats else 1
         return seats
+
+    def get_caucus_of(self, mandate_id: str) -> str | None:
+        """The caucus a mandate is in, ``None`` if it is in none."""
+        for caucus in self.caucuses:
+            if mandate_id in caucus.mandates:
+                return caucus.id
+        if mandate_id not in {mandate.id for mandate in self.mandates}:
+            raise InputError(f"the chamber has no mandate {mandate_id!r}")
+        return None
+
+    def get_seats_by_caucus(self) -> dict[str | None, int]:
+        """The seats per caucus; mandates in no caucus are counted under ``None``."""
+        seats: dict[str | None, int] = {caucus.id: len(caucus.mandates) for caucus in self.caucuses}
+        outside = self.size - sum(seats.values())
+        if outside:
+            seats[None] = outside
+        return seats
+
+    def with_placeholder_holders(self) -> Chamber:
+        """A copy in which every seat without a holder gets a placeholder.
+
+        The placeholder is the party and a running number (``cdu01``, ``cdu02``),
+        ``independent01`` for a seat of no party. It stands for a member whose name
+        is not on record and says nothing about a person.
+        """
+        count: dict[str, int] = {}
+        seated = []
+        for mandate in self.mandates:
+            if mandate.holder is not None:
+                seated.append(mandate)
+                continue
+            group = mandate.party or "independent"
+            count[group] = count[group] + 1 if group in count else 1
+            seated.append(
+                Mandate(mandate.id, mandate.party, mandate.won_in, f"{group}{count[group]:02d}")
+            )
+        return Chamber(tuple(seated), self.size_minimum, self.caucuses)
+
+    def with_caucuses_by_party(self) -> Chamber:
+        """A copy in which the mandates of each party form one caucus.
+
+        This is the usual case and not a rule: which members form a caucus is their
+        own declaration, under the rules of procedure of the chamber. Seats of no
+        party stay outside.
+        """
+        groups: dict[str, set[str]] = {}
+        for mandate in self.mandates:
+            if mandate.party is not None:
+                groups.setdefault(mandate.party, set()).add(mandate.id)
+        caucuses = tuple(Caucus(party, frozenset(ids)) for party, ids in groups.items())
+        return Chamber(self.mandates, self.size_minimum, caucuses)
 
 
 @dataclass(frozen=True)
@@ -373,6 +468,9 @@ class Division:
         Whether the vote was secret, so that only counts exist.
     parties : Mapping of str to str
         For a candidate who is a person, the party he or she belongs to.
+    choices : tuple of Mapping of str to str
+        For a named vote, per ballot, the option each mandate chose, by mandate id.
+        Empty for a vote that is on record as counts only.
     """
 
     body: str
@@ -384,6 +482,7 @@ class Division:
     ballots: tuple[Mapping[str, int], ...]
     is_secret: bool
     parties: Mapping[str, str] = field(default_factory=dict)
+    choices: tuple[Mapping[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if not self.ballots:
@@ -394,6 +493,20 @@ class Division:
                 f"the candidates of a division are among its options; "
                 f"candidates {list(self.candidates)}, options {list(self.options)}"
             )
+        if self.choices and len(self.choices) != len(self.ballots):
+            raise InputError(
+                f"{len(self.choices)} ballots have choices on record, "
+                f"{len(self.ballots)} have counts"
+            )
+        for number, chosen in enumerate(self.choices, start=1):
+            counted: dict[str, int] = {}
+            for option in chosen.values():
+                counted[option] = counted[option] + 1 if option in counted else 1
+            given = {option: count for option, count in self.ballots[number - 1].items() if count}
+            if counted != given:
+                raise InputError(
+                    f"ballot {number}: the choices add up to {counted}, the counts say {given}"
+                )
         for number, ballot in enumerate(self.ballots, start=1):
             for option, count in ballot.items():
                 if option not in self.options or count < 0:
