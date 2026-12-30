@@ -23,6 +23,7 @@ only. Sec. 7, 8, 40 (1), (2), (4), 43 and 47 have the same wording as in
 | succession | Sec. 40 (3) | Passed over is who left the party or was expelled after the candidates were chosen (Sec. 19). | `FillFromReserve(left_party_since="nomination")` | 2026-12-30 |
 | succession | Sec. 40 (4) | If nobody is left on the list, the seat stays empty until the end of the term. | `FillFromReserve` | 2026-12-30 |
 | succession | Sec. 47 (1), (4) | Who declines, is passed over or gets a seat in a Wahlkreis is no longer on the list. | `FillFromReserve` | 2026-12-30 |
+| succession | Sec. 43 (1) | If a member who won a Wahlkreis without a list behind him or her leaves before two thirds of the term are over, the Wahlkreis votes again. After that the seat stays empty. | `CallByElection(months=40)` | 2026-12-30 |
 
 ## Tested against
 

@@ -10,6 +10,8 @@ The provisions below were read on 2026-12-30 from the file kept in
 `wahlwerk-data/laws/de.st.lwg.2021/as_found/2021_Wahlgesetz_LWG.pdf`. The version after
 it is [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md); they differ in Sec. 40 (3).
 
+The by-election itself is [de.st.lwg.2021.sec43](de.st.lwg.2021.sec43.md).
+
 ## Provisions
 
 | Phase | Provision | What it says, in one line | Step | Text read |
@@ -20,9 +22,14 @@ it is [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md); they differ in Sec. 40 (3
 | succession | Sec. 40 (3) | Passed over is who left the party or was expelled after the election. | `FillFromReserve(left_party_since="election")` | 2026-12-30 |
 | succession | Sec. 40 (4) | If nobody is left on the list, the seat stays empty until the end of the term. | `FillFromReserve` | 2026-12-30 |
 | succession | Sec. 47 (1), (4) | Who declines, is passed over or gets a seat in a Wahlkreis is no longer on the list. | `FillFromReserve` | 2026-12-30 |
+| succession | Sec. 43 (1) | If a member who won a Wahlkreis without a list behind him or her leaves before two thirds of the term are over, the Wahlkreis votes again. After that the seat stays empty. | `CallByElection(months=40)` | 2026-12-30 |
 
 ## Readings
 
+- Two thirds of the term are 40 months: Art. 43 S. 1 of the Verfassung sets five years, and
+  they are counted from the first meeting. How long the term really lasts is not known when
+  a member leaves. Whoever sits until the last day of the 40 months has left before they
+  are over.
 - "Nach der Wahl" is read as after the day of the election.
 - A vacant seat still counts as a seat where a majority of the members is asked for. The
   Verfassung does not say so. Sec. 75 (1) GO.LT (version of 6 October 2026, Drs. 9/48,
@@ -31,9 +38,9 @@ it is [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md); they differ in Sec. 40 (3
 
 ## Not modelled
 
-- Sec. 43: the seat of a member who was elected in a Wahlkreis without a list behind him
-  or her is filled by a by-election, and stays empty in the last third of the term. The
-  engine leaves the seat vacant and says that no list fills it.
+- Sec. 43 (1) for a member who stood for a party that has no list. The engine asks for a
+  by-election only for a member of no party; for a party whose list is not on record it
+  stops, because it cannot tell a missing list from a missing record.
 - Sec. 7 (1) Nr. 1, 3, 6 and 7, and Sec. 39 and 44: forfeited rights, an invalid
   election, a lost ground for following, a banned party. A departure for one of these
   reasons stops the run.

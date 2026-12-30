@@ -143,5 +143,8 @@ terms/<body>/<day of the election>/
 - Who followed is not part of the record that is read: the law says it and the run works
   it out. The published answer lies in `official/`.
 
+A by-election has no place in this format yet, because none is on record. It is added to
+the timeline by hand, as `tests/test_by_election.py` does.
+
 `wahlwerk.io.read_term` reads and checks the folder, `write_term` writes it, and
 `LAWS.run_term(term, election)` gives the [timeline](concepts/timeline.md).

@@ -16,7 +16,9 @@ from wahlwerk.errors import InputError
 from wahlwerk.io import read_bundle, read_division
 from wahlwerk.model import Chamber, Decision, Departure, Mandate, Reserve, ReserveList, Succession
 from wahlwerk.rules import (
+    BY_ELECTIONS_DUE,
     CHAMBER,
+    DAY_FIRST_MET,
     DIVISION,
     DIVISION_END_OF_TERM,
     ELECTION,
@@ -31,6 +33,7 @@ from wahlwerk.timeline import Timeline
 ARCHIVE = Path(__file__).parents[2] / "wahlwerk-data"
 BODY = "de.st.landtag"
 NOMINATION, ELECTION_DAY, FIRST = date(2026, 2, 1), date(2026, 9, 6), date(2026, 10, 6)
+BEGAN = {DAY_FIRST_MET: FIRST, BY_ELECTIONS_DUE: frozenset[str]()}
 
 
 def council() -> Chamber:
@@ -51,7 +54,7 @@ def leave(
     reason: str = "resignation",
 ) -> Trace:  # fmt: skip
     event = Departure(date(2026, 11, 2), mandate, reason)
-    return law.run({CHAMBER: council(), EVENT: event, RESERVES: lists})
+    return law.run({CHAMBER: council(), EVENT: event, RESERVES: lists, **BEGAN})
 
 
 def get_succession(trace: Trace) -> Succession:
@@ -74,7 +77,11 @@ def test_the_next_person_of_the_list_takes_any_seat_of_the_party(mandate: str) -
     trace = leave(mandate, reserves(Reserve("bea"), Reserve("ben")))
     assert get_chamber(trace).get_mandate(mandate).holder == "bea"
     assert trace.get_fact("reserves") == reserves(Reserve("ben"))
-    assert [e.step for e in trace.entries] == ["VacateSeat", "FillFromReserve"]
+    assert [e.step for e in trace.entries] == [
+        "VacateSeat",
+        "FillFromReserve",
+        "CallByElection",
+    ]
     between = trace.get_state(0)["chamber"]
     assert isinstance(between, Chamber) and between.vacant == {mandate}  # the state in between
 
@@ -110,8 +117,8 @@ def test_a_used_up_list_leaves_the_seat_vacant() -> None:
 
 def test_a_seat_of_no_party_is_not_filled_from_a_list() -> None:
     trace = leave("u2", reserves(Reserve("bea")))
-    assert trace.entries[-1].skipped_because == "the seat belongs to no party, so no list fills it"
-    assert get_chamber(trace).vacant == {"u2"}
+    assert trace.entries[1].skipped_because == "the seat belongs to no party, so no list fills it"
+    assert get_chamber(trace).vacant == trace.get_fact("by_elections_due") == {"u2"}
 
 
 def test_a_missing_list_is_not_taken_for_a_used_up_one() -> None:
@@ -152,7 +159,12 @@ def run_departure(
     law = LAWS.get_in_force(timeline.body, day, matter=SUCCESSION_MATTER)
     state = timeline.get_state(day)
     return law.run(
-        {CHAMBER: state.chamber, EVENT: Departure(day, mandate, "resignation"), RESERVES: lists},
+        {
+            CHAMBER: state.chamber,
+            EVENT: Departure(day, mandate, "resignation"),
+            RESERVES: lists,
+            **BEGAN,
+        },
         origins={"chamber": state.trace},
     )
 
@@ -211,7 +223,9 @@ def test_a_timeline_only_goes_forward_and_from_its_last_state(election: Trace) -
     state = timeline.add(run_departure(timeline, date(2026, 11, 9), "list.spd.002", left))
     assert state.chamber.get_mandate("list.spd.002").holder == "y"
     late = Departure(date(2026, 11, 20), "list.spd.003", "death")
-    loose = LWG_2025_SEC_40.run({CHAMBER: state.chamber, EVENT: late, RESERVES: lists_of("spd")})
+    loose = LWG_2025_SEC_40.run(
+        {CHAMBER: state.chamber, EVENT: late, RESERVES: lists_of("spd"), **BEGAN}
+    )
     with pytest.raises(InputError, match="does not start from the chamber of 2026-11-09"):
         timeline.add(loose)
     with pytest.raises(InputError, match="begins on 2026-10-06"):

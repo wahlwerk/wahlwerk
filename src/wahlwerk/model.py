@@ -15,6 +15,7 @@ from wahlwerk.errors import InputError
 __all__ = [
     "ABSTAIN",
     "VOTES",
+    "ByElection",
     "Caucus",
     "CaucusChange",
     "Chamber",
@@ -610,6 +611,23 @@ class Chamber:
             vacant=self.vacant - {mandate_id},
         )
 
+    def with_elected(self, mandate_id: str, party: str | None, holder: str | None) -> Chamber:
+        """A copy in which this vacant mandate was won in a vote of its own.
+
+        Unlike a successor, the winner may stand for another party than the member before.
+        ``holder`` is ``None`` if the person is not on record.
+        """
+        if self.get_mandate(mandate_id).id not in self.vacant:
+            raise InputError(f"mandate {mandate_id!r} is not vacant")
+        return replace(
+            self,
+            mandates=tuple(
+                replace(m, party=party, holder=holder) if m.id == mandate_id else m
+                for m in self.mandates
+            ),
+            vacant=self.vacant - {mandate_id},
+        )
+
 
 @dataclass(frozen=True)
 class Departure:
@@ -666,6 +684,25 @@ class CaucusChange:
     day: date
     caucus: str | None
     mandates: frozenset[str]
+
+
+@dataclass(frozen=True)
+class ByElection:
+    """A vacant seat is filled by a vote in its unit.
+
+    Parameters
+    ----------
+    day : date
+        The first day the winner holds the seat.
+    mandate : str
+        The id of the mandate.
+    holder : str or None
+        The person who won, ``None`` if he or she is not on record.
+    """
+
+    day: date
+    mandate: str
+    holder: str | None = None
 
 
 @dataclass(frozen=True)

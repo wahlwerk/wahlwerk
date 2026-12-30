@@ -603,11 +603,12 @@ class Term:
 def read_term(directory: str | Path) -> Term:
     """Read and check the record of a term in ``directory``.
 
-    The folder holds ```term.toml``` (body, election, first_met, next_met if the next
-    chamber has met, lists, the nominations and the source), ```holders.csv``` with the
-    columns ```mandate,holder```, ```departures.csv``` with```day,mandate,reason,day_followed```,
-    ```reserves.csv``` with ```party,name,left_party_on,out_because``` and ```caucuses.csv``` with
-    ```day,mandate,caucus```.
+    The folder holds ``term.toml`` (body, election, first_met, next_met if the next
+    chamber has met, lists, the nominations and the source) and four tables:
+    ``holders.csv`` with the columns ``mandate,holder``, ``departures.csv`` with
+    ``day,mandate,reason,day_followed``, ``reserves.csv`` with
+    ``party,name,left_party_on,out_because`` and ``caucuses.csv`` with
+    ``day,mandate,caucus``.
 
     Raises
     ------

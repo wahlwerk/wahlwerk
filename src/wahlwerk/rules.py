@@ -27,7 +27,8 @@ A vote in a chamber has one phase:
 A change in a chamber between two elections has one phase:
 
 ``succession``
-    A member leaves, the seat becomes vacant, and the next person of the list takes it.
+    A member leaves, the seat becomes vacant, and the next person of the list takes it,
+    or the unit votes again.
 ``caucus``
     Members form a caucus, join one or leave it.
 ``term``
@@ -36,6 +37,7 @@ A change in a chamber between two elections has one phase:
 
 from __future__ import annotations
 
+from calendar import monthrange
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
@@ -50,6 +52,7 @@ from wahlwerk.io import Bundle
 from wahlwerk.model import (
     ABSTAIN,
     VOTES,
+    ByElection,
     CaucusChange,
     Chamber,
     Counts,
@@ -69,10 +72,14 @@ from wahlwerk.model import (
 
 __all__ = [
     "SIZE_CAUCUS",
+    "BY_ELECTION",
+    "BY_ELECTIONS_DUE",
+    "BY_ELECTION_MATTER",
     "CAUCUS_MATTER",
     "CHAMBER",
     "CHANGE_OF_CAUCUS",
     "DAY_END",
+    "DAY_FIRST_MET",
     "DECISION",
     "DECISION_END_OF_TERM",
     "DIVISION",
@@ -109,9 +116,11 @@ __all__ = [
     "MANDATES_UNIT",
     "ApplyThreshold",
     "ApportionSeats",
+    "CallByElection",
     "DeductUnitSeats",
     "ElectOnePerUnit",
     "EndTerm",
+    "FillByElection",
     "FillFromReserve",
     "FormChamber",
     "MoveToCaucus",
@@ -186,6 +195,14 @@ NEXT_CHAMBER_MEETS = Fact(
     "event", NextChamberMeets, "What ends the term: the chamber elected next meets."
 )
 TERM_MATTER = "term"
+DAY_FIRST_MET = Fact("day_first_met", date, "The day the chamber first met, which began the term.")
+BY_ELECTION = Fact(
+    "event", ByElection, "What changes the chamber on a day: a unit elected its member again."
+)
+BY_ELECTIONS_DUE = Fact(
+    "by_elections_due", frozenset, "The vacant mandates that a by-election has to fill."
+)
+BY_ELECTION_MATTER = "by-election"
 DAY_END = Fact("day_end", date, "The first day the chamber is no longer in office.")
 """The matter of every law that says who follows a member who leaves."""
 VOTES_BY_CAUCUS = Fact(
@@ -1280,6 +1297,102 @@ class FillFromReserve(Step):
             "chamber": chamber,
             "reserves": {**lists, mandate.party: left},
             "succession": Succession(mandate.id, successor, passed_over),
+        }
+
+
+def _add_months(day: date, months: int) -> date:
+    """The same day of the month ``months`` later, or the last one of a shorter month."""
+    years, month = divmod(day.month - 1 + months, 12)
+    year, month = day.year + years, month + 1
+    return date(year, month, min(day.day, monthrange(year, month)[1]))
+
+
+@dataclass(frozen=True, kw_only=True)
+class CallByElection(Step):
+    """Have the unit of a vacant seat vote again if no list stands behind the seat.
+
+    That is the seat of a member who won a unit and stood for no party. A seat of a party
+    is filled from its list or stays vacant, and the step is skipped. It is also skipped
+    late in the term, when the law leaves the seat vacant.
+
+    Parameters
+    ----------
+    months : int
+        For how many months of the term, counted from the first meeting, a seat is filled
+        in this way.
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    months: int
+    phases: ClassVar[frozenset[str] | None] = frozenset({"succession"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (CHAMBER, EVENT, DAY_FIRST_MET, BY_ELECTIONS_DUE)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (BY_ELECTIONS_DUE,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object] | Skipped:
+        departure = cast(Departure, facts["event"])
+        mandate = cast(Chamber, facts["chamber"]).get_mandate(departure.mandate)
+        if mandate.party is not None:
+            return Skipped("the seat belongs to a party, so its list decides")
+        # the event has the first day without the member; the day before was the last one
+        limit = _add_months(cast(date, facts["day_first_met"]), self.months)
+        if departure.day > limit:
+            return Skipped(
+                f"the member left after the first {self.months} months of the term, "
+                "so the seat stays vacant"
+            )
+        due = cast(frozenset[str], facts["by_elections_due"])
+        return {"by_elections_due": due | {mandate.id}}
+
+
+@dataclass(frozen=True, kw_only=True)
+class FillByElection(Step):
+    """Give a vacant seat to the winner of the by-election in its unit.
+
+    No other seat changes: the seats of the parties are not divided again.
+
+    Parameters
+    ----------
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If no by-election is due for the seat, or the vote was held in another unit or in
+        several.
+    """
+
+    phases: ClassVar[frozenset[str] | None] = frozenset({"succession"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (CHAMBER, BY_ELECTION, BY_ELECTIONS_DUE, MANDATES_UNIT)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (CHAMBER, BY_ELECTIONS_DUE)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        chamber = cast(Chamber, facts["chamber"])
+        event = cast(ByElection, facts["event"])
+        due = cast(frozenset[str], facts["by_elections_due"])
+        if event.mandate not in due:
+            raise StepError(
+                f"{self.name}: no by-election is due for {event.mandate!r}, only for {sorted(due)}"
+            )
+        winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+        unit = chamber.get_mandate(event.mandate).won_in
+        if [winner.unit for winner in winners] != [unit]:
+            raise StepError(
+                f"{self.name}: the seat {event.mandate!r} is filled by a vote in {unit!r}, "
+                f"the votes are from {[winner.unit for winner in winners]}"
+            )
+        return {
+            "chamber": chamber.with_elected(event.mandate, winners[0].party, event.holder),
+            "by_elections_due": due - {event.mandate},
         }
 
 

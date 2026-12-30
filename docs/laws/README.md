@@ -31,6 +31,7 @@ the id of the `Law` object in the code.
 | [de.st.lwg.2021](de.st.lwg.2021.md) | Landtag of Sachsen-Anhalt | Built, two elections reproduced. Text read on 2026-12-30. |
 | [de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md) | Landtag of Sachsen-Anhalt, who follows a member who leaves, until 20 February 2025 | Built, five changes reproduced. Text read on 2026-12-30. |
 | [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md) | The same, since 21 February 2025 | Built, three changes reproduced. Text read on 2026-12-30. |
+| [de.st.lwg.2021.sec43](de.st.lwg.2021.sec43.md) | Landtag of Sachsen-Anhalt, by-elections | Built, no by-election on record. Text read on 2026-12-30. |
 | [de.mv.lkwg.2011](de.mv.lkwg.2011.md) | Landtag of Mecklenburg-Vorpommern | Built, four elections reproduced. Text read on 2026-12-30; the versions for 2011 and 2016 not. |
 | [de.st.verf.2020.art65](de.st.verf.2020.art65.md) | Landtag of Sachsen-Anhalt, election of the Ministerpräsident | Built, two votes reproduced; the third ballot has no vote on record. Text read on 2026-12-30. |
 | [de.st.verf.2020.art43](de.st.verf.2020.art43.md) | Landtag of Sachsen-Anhalt, when its term ends | Built, one term reproduced. Text read on 2026-12-30. |

@@ -13,10 +13,15 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from wahlwerk.errors import InputError
-from wahlwerk.model import CaucusChange, Chamber, Departure, NextChamberMeets
+from wahlwerk.model import ByElection, CaucusChange, Chamber, Departure, NextChamberMeets
+from wahlwerk.rules import ELECTION_INPUTS
 from wahlwerk.trace import Trace
 
 __all__ = ["State", "Timeline"]
+
+# What a run brings with it instead of taking it from the runs before: the event itself,
+# and in a by-election the vote.
+_BROUGHT = frozenset({"event", *(fact.name for fact in ELECTION_INPUTS)})
 
 
 @dataclass(frozen=True)
@@ -110,7 +115,7 @@ class Timeline:
         """
         last = self._states[-1]
         event = trace.get_state(-1).get("event")
-        if not isinstance(event, Departure | CaucusChange | NextChamberMeets):
+        if not isinstance(event, Departure | CaucusChange | ByElection | NextChamberMeets):
             raise InputError(f"a run on a timeline starts from an event, got {event!r}")
         if event.day < last.day:
             raise InputError(
@@ -136,7 +141,7 @@ class Timeline:
         changed = sorted(
             name
             for name in given
-            if name != "event" and name in known and given[name] != known[name]
+            if name not in _BROUGHT and name in known and given[name] != known[name]
         )
         if changed:
             raise InputError(
@@ -144,7 +149,11 @@ class Timeline:
             )
         state = State(event.day, trace, _get_chamber(trace, event.day))
         self._states.append(state)
-        self._facts.update(trace.get_state())
+        left = trace.get_state()
+        if isinstance(event, ByElection):
+            # the counts of one unit do not take the place of those of the election
+            left = {name: left[name] for name in ("chamber", "by_elections_due")}
+        self._facts.update(left)
         if isinstance(event, Departure):
             self._departures.append(event)
         return state

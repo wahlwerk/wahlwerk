@@ -260,7 +260,11 @@ class LawRegistry:
             If a law reads something that neither the record nor an earlier run holds.
         """
         timeline = Timeline(term.body, term.day_first_met, election, term.holders)
-        recorded: dict[str, object] = {"reserves": term.reserves}
+        recorded: dict[str, object] = {
+            "reserves": term.reserves,
+            "day_first_met": term.day_first_met,
+            "by_elections_due": frozenset(),
+        }
         for event in term.get_events():
             law = self.get_in_force(term.body, event.day, matter=MATTER_BY_EVENT[type(event)])
             known = {**recorded, **timeline.facts, "event": event}
