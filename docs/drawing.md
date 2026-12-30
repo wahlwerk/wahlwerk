@@ -49,7 +49,8 @@ reads and writes is in its tooltip. In the file each step is a group with an id,
   order from left to right. It is a convention and not the seating of the chamber.
 - **Ink before width.** Every line is 0.6 to 2 px wide. What matters less is fainter, not
   thinner. The parties are the only strong colour.
-- **One face, one size.** Every label is set in IBM Plex Mono at 11 px.
+- **One face, one size.** Every label is set in Source Sans 3 at 14 px. It can be read at that size;
+  the 11 px of the first drawings could not.
 - **Labels can be read.** Every ink of a label has a contrast of at least 4.5 to 1 on the
   paper, the card and the dark page. A test calculates it. Lines may be fainter.
 - **Light and dark.** On a screen a drawing follows the theme. A saved file has the light

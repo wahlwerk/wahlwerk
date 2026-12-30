@@ -14,6 +14,7 @@ from wahlwerk.calc import Number, compute_shares
 from wahlwerk.draw.style import (
     FALLBACK_COLORS,
     FONT_SIZE_PX,
+    LETTER_WIDTH_PX,
     Color,
     Tone,
     get_slug,
@@ -26,9 +27,6 @@ __all__ = ["draw_disproportionality", "draw_shares"]
 
 _PAD = 2.0
 """Margin around a drawing, px."""
-
-_LETTER = 0.62 * FONT_SIZE_PX
-"""Width of a letter of the label face, px. The face has one width for all."""
 
 _LABEL = 2.0 * FONT_SIZE_PX + 6
 """Height of a label of two lines, px."""
@@ -56,7 +54,7 @@ def draw_shares(
     counts: Mapping[str, Number],
     *,
     colors: Mapping[str, Color] | None = None,
-    width: int = 320,
+    width: int = 400,
 ) -> Svg:
     """Draw each count as a slice of a circle, with its name and share beside it.
 
@@ -125,7 +123,7 @@ def draw_shares(
             # beside the circle at this height, and never in it
             out = math.sqrt(max(0.0, (radius + 8) ** 2 - (y - cy) ** 2))
             x = cx + out if is_right else cx - out
-            if out + len(text) * _LETTER > width / 2:
+            if out + len(text) * LETTER_WIDTH_PX > width / 2:
                 raise InputError(f"the label {text!r} does not fit; draw it wider than {width} px")
             anchor = "start" if is_right else "end"
             drawing.label(x, y + FONT_SIZE_PX / 3, text, ink="strong", anchor=anchor)
@@ -216,7 +214,7 @@ def draw_disproportionality(
     shares, given = compute_shares(votes), compute_shares(seats)
     gaps = {name: given[name] - shares[name] for name in tones}
     unit = "seat share less vote share / percentage points"
-    needed = math.ceil(len(unit) * _LETTER + 2 * _PAD)
+    needed = math.ceil(len(unit) * LETTER_WIDTH_PX + 2 * _PAD)
     if width < needed:
         raise InputError(f"the unit needs a width of at least {needed} px, got {width}")
     drawing = Drawing(
@@ -234,7 +232,9 @@ def draw_disproportionality(
     left = _PAD
     for name in tones:
         wide = float(shares[name]) * (width - 2 * _PAD)
-        bars.append((left, wide, float(gaps[name]), max(len(name), len(texts[name])) * _LETTER / 2))
+        bars.append(
+            (left, wide, float(gaps[name]), max(len(name), len(texts[name])) * LETTER_WIDTH_PX / 2)
+        )
         left += wide
     # the bars are as high as the room beside their labels allows
     top = _PAD + 2 * FONT_SIZE_PX

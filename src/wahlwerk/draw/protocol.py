@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import MISSING, dataclass, fields
 from functools import partial
 
-from wahlwerk.draw.style import FONT_SIZE_PX
+from wahlwerk.draw.style import FONT_SIZE_PX, LETTER_WIDTH_PX
 from wahlwerk.draw.svg import Drawing, Svg, compute_scope_id, format_number
 from wahlwerk.engine import Loop, Phase, Step, get_steps_with_phase
 from wahlwerk.errors import InputError
@@ -21,10 +21,7 @@ __all__ = ["draw_protocol"]
 _PAD = 2.0
 """Margin around the drawing, px."""
 
-_LETTER = 0.62 * FONT_SIZE_PX
-"""Width of a letter of the label face, px."""
-
-_LINE = 15.0
+_LINE = FONT_SIZE_PX + 5.0
 """From one line of text to the next inside a step, px."""
 
 _GAP = 10.0
@@ -100,7 +97,7 @@ def _get_settings(step: Step, letters: int) -> list[str]:
     return lines
 
 
-def draw_protocol(protocol: Sequence[Step | Phase], *, width: int = 640) -> Svg:
+def draw_protocol(protocol: Sequence[Step | Phase], *, width: int = 760) -> Svg:
     """Draw the steps of a protocol from top to bottom, phase by phase.
 
     Each step has its number, its name, its settings and its provision. The steps inside a
@@ -131,7 +128,7 @@ def draw_protocol(protocol: Sequence[Step | Phase], *, width: int = 640) -> Svg:
 
     # the columns: phase, number, the line with the marks, name and settings, provision
     def get_width(texts: list[str]) -> float:
-        return max((len(text) for text in texts), default=0) * _LETTER
+        return max((len(text) for text in texts), default=0) * LETTER_WIDTH_PX
 
     wide_phase = get_width([row.phase or "" for row in rows])
     left_number = _PAD + (wide_phase + _COLUMN if wide_phase else 0.0)
@@ -141,8 +138,8 @@ def draw_protocol(protocol: Sequence[Step | Phase], *, width: int = 640) -> Svg:
     names = {row.number: spine + row.depth * _INDENT + _COLUMN / 2 + _NODE for row in rows}
     for row in rows:
         room = left_provision - _COLUMN - names[row.number]
-        if len(row.step.name) * _LETTER > room:
-            missing = len(row.step.name) * _LETTER - room
+        if len(row.step.name) * LETTER_WIDTH_PX > room:
+            missing = len(row.step.name) * LETTER_WIDTH_PX - room
             raise InputError(
                 f"the step {row.step.name!r} does not fit; draw it at least "
                 f"{int(width + missing) + 1} px wide"
@@ -157,7 +154,7 @@ def draw_protocol(protocol: Sequence[Step | Phase], *, width: int = 640) -> Svg:
         if before is not None and before.phase != row.phase:
             rules.append(y)
             y += _GAP
-        letters = int((left_provision - _COLUMN - names[row.number]) / _LETTER)
+        letters = int((left_provision - _COLUMN - names[row.number]) / LETTER_WIDTH_PX)
         settings[row.number] = _get_settings(row.step, letters)
         middles[row.number] = y + _LINE / 2
         y += _LINE * (1 + len(settings[row.number])) + _GAP

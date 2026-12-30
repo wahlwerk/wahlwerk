@@ -9,11 +9,12 @@ from itertools import combinations
 import pytest
 
 from wahlwerk.draw import draw_disproportionality, draw_shares
+from wahlwerk.draw.style import FONT_SIZE_PX, LETTER_WIDTH_PX
 from wahlwerk.errors import InputError
 
 VOTES = {"a": 371, "b": 208, "c": 110, "d": 84, "e": 64, "f": 59, "rest": 104}
 SEATS = {"a": 40, "b": 23, "c": 12, "d": 9, "e": 7, "f": 6, "rest": 0}
-LETTER, LINE = 0.62 * 11, 11.0
+LETTER, LINE = LETTER_WIDTH_PX, float(FONT_SIZE_PX)
 
 
 def get_boxes(svg: str) -> list[tuple[float, float, float, float]]:
@@ -34,7 +35,7 @@ def get_boxes(svg: str) -> list[tuple[float, float, float, float]]:
         draw_shares({"a": 97, "b": 1, "c": 1, "d": 1}),
         draw_shares({"all": 3}),
         draw_disproportionality(VOTES, SEATS),
-        draw_disproportionality({"a": 60, "b": 40}, {"a": 6, "b": 4}, width=330),
+        draw_disproportionality({"a": 60, "b": 40}, {"a": 6, "b": 4}, width=400),
         draw_disproportionality(
             {"a": 60, "b": 36, "c": 2, "d": 2}, {"a": 6, "b": 4, "c": 0, "d": 0}
         ),

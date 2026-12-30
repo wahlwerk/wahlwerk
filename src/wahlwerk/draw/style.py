@@ -56,6 +56,7 @@ __all__ = [
     "FALLBACK_COLORS",
     "FONT_FAMILY",
     "FONT_SIZE_PX",
+    "LETTER_WIDTH_PX",
     "INKS",
     "LABEL_FAINT",
     "LABEL_PLAIN",
@@ -150,11 +151,15 @@ DASH = "2 2"
 EDGE_MIN_DIAMETER_PX = 6.0
 """Seats smaller than this get no edge: on a 2 px seat a 0.6 px edge is half the ink."""
 
-FONT_FAMILY = '"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace'
-"""The one face of every label: the code face, as on wahlwerk-site."""
+FONT_FAMILY = '"Source Sans 3", "Segoe UI", Arial, sans-serif'
+"""The one face of every label, as on wahlwerk-site."""
 
-FONT_SIZE_PX = 11
+FONT_SIZE_PX = 14
 """The one size of every label, and the smallest text allowed anywhere."""
+
+LETTER_WIDTH_PX = 0.58 * FONT_SIZE_PX
+"""The room a drawing keeps for one letter of a label. Measured on every label of the laws on
+record, the widest needs 0.57 of the font size per letter, and most need less than 0.53."""
 
 LABEL_WEIGHT = 600
 """Weight of a label that names the subject."""

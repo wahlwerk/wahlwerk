@@ -14,6 +14,7 @@ import pytest
 
 from wahlwerk import calc
 from wahlwerk.draw import draw_protocol
+from wahlwerk.draw.style import FONT_SIZE_PX, LETTER_WIDTH_PX
 from wahlwerk.engine import Loop, Phase, Step
 from wahlwerk.errors import InputError
 from wahlwerk.io import get_folder, read_bundle
@@ -22,7 +23,7 @@ from wahlwerk.rules import ApplyThreshold, ApportionSeats, get_election_inputs
 from wahlwerk.systems.de import LAWS
 
 SVG = "{http://www.w3.org/2000/svg}"
-LETTER, LINE = 0.62 * 11, 11.0
+LETTER, LINE = LETTER_WIDTH_PX, float(FONT_SIZE_PX)
 ARCHIVE = Path(__file__).parents[3] / "wahlwerk-data" / "elections"
 # elections in which every loop of the law ran
 ELECTIONS = {
@@ -44,7 +45,8 @@ def get_drawn(svg: str, protocol: Sequence[Step | Phase]) -> list[tuple[str, str
     drawn = []
     for mark in marks:
         height = float(mark.find(f"{SVG}circle").attrib["cy"])  # type: ignore[union-attr]
-        line = [t for t in get_labels(svg) if abs(float(t.attrib["y"]) - height - 3.85) < 0.1]
+        base = height + 0.35 * FONT_SIZE_PX
+        line = [t for t in get_labels(svg) if abs(float(t.attrib["y"]) - base) < 0.1]
         line.sort(key=lambda text: float(text.attrib["x"]))
         drawn.append((line[-2].text or "", line[-1].text or ""))
     assert [float(m[1].attrib["cy"]) for m in marks] == sorted(
