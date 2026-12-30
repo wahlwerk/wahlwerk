@@ -61,5 +61,5 @@ Where the text leaves room, this is how the code reads it.
 ## Elections it is tested against
 
 The Landtag elections of 2021 and 2026 come out as published, per party and split into
-Wahlkreis and list seats (`tests/golden/test_de_landtag.py`). 2021 is the case for
+Wahlkreis and list seats (`tests/golden/de/test_landtag.py`). 2021 is the case for
 Sec. 35 (8): 83 seats rise to 97 in two rounds.

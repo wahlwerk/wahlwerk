@@ -23,7 +23,7 @@ with one step or one number replaced, under a new id.
 ## In the code
 
 `wahlwerk.law.Law` and `wahlwerk.law.LawRegistry`. The tests are in
-`tests/test_law.py`, a complete example in `examples/toy_law.py`.
+`tests/law/test_law.py`, a complete example in `examples/toy_law.py`.
 
 ## In Germany
 

@@ -24,6 +24,7 @@ Germany is the first system. Nothing in the core knows it.
 | `docs/plan.md` | What is built, on what, and in which order. Read this first. |
 | `docs/concepts/` | One page per concept (tally, law, chamber, decision). |
 | `docs/laws/` | One page per law version, provision by provision, sorted by country and Land. |
+| `docs/calc.md` | The calculations by themselves, on lists, arrays or names. |
 | `docs/conventions.md` | How names, files and docstrings are written. |
 | `docs/bundle.md` | The format election data is archived in. |
 | `docs/references.md` | How literature, laws, data and other tools are cited. |

@@ -5,15 +5,15 @@ many parties count, how much power a number of seats gives. It decides nothing.
 
 ## Rules that always hold
 
-- No law on record uses an index, and no step computes one. They stand in a module of
-  their own, apart from the formulas that give seats.
+- No law on record uses an index, and no step computes one. They stand in a
+  folder of their own, apart from the formulas that give seats.
 - Votes and seats list the same names. A party without seats is listed with 0; a name
   on one side only is an error.
 - An index is an exact fraction. Only Gallagher is a root and comes as a float.
 
 ## In the code
 
-`wahlwerk.indices`, with counts per name in:
+`wahlwerk.calc.indices`, with counts per name or in a list ([how](../calc.md)):
 
 | Question | Function | Ideal value | Source |
 | --- | --- | --- | --- |

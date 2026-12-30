@@ -15,7 +15,7 @@ the last state of its trace, never a value on its own.
 
 ## In the code
 
-`wahlwerk.trace.Trace` and `wahlwerk.trace.Entry`. Tests are in `tests/test_trace.py`.
+`wahlwerk.trace.Trace` and `wahlwerk.trace.Entry`. Tests are in `tests/engine/test_trace.py`.
 
 ## In Germany
 

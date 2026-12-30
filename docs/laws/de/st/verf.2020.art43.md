@@ -34,5 +34,5 @@ governs both.
 ## Tested against
 
 The end of the 8th Landtag on 6 October 2026, when the 9th first met
-(`tests/golden/test_de_st_landtag_term_2021.py`). Also an invented term
-(`tests/test_term.py`).
+(`tests/golden/de/st/test_term_2021.py`). Also an invented term
+(`tests/law/test_term.py`).

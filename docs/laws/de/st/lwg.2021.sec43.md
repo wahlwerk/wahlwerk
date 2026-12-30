@@ -33,5 +33,5 @@ When a by-election is due is decided when the member leaves, by Sec. 43 (1) in
 
 ## Tested against
 
-Invented votes only (`tests/test_by_election.py`). No by-election to the Landtag is on
+Invented votes only (`tests/systems/de/st/test_lwg_sec43.py`). No by-election to the Landtag is on
 record in the archive.

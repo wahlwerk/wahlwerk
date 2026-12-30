@@ -19,7 +19,7 @@ could be voted for, and the votes of each ballot.
 ## In the code
 
 `wahlwerk.model.Division`, read by `wahlwerk.io.read_division`. The file format is in
-`docs/bundle.md`, the tests in `tests/test_division.py`.
+`docs/bundle.md`, the tests in `tests/rules/test_division.py`.
 
 ## In Germany
 

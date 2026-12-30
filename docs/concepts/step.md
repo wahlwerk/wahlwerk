@@ -19,7 +19,7 @@ of steps that carries out a law.
 ## In the code
 
 `wahlwerk.engine.Step`, `Skipped`, `check_protocol` and `run`. The tests are in
-`tests/test_engine.py`, a complete example in `examples/toy_law.py`.
+`tests/engine/test_engine.py`, a complete example in `examples/toy_law.py`.
 
 ## In Germany
 

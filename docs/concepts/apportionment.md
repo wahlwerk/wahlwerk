@@ -8,11 +8,12 @@ a number of seats in, seats per name out.
 - The seats given out add up to the seats to divide.
 - A method that ends in a tie returns the tied names. The step stops the run unless a
   [lot](lot.md) is on record; nothing is decided by the order of the names.
-- No float is used.
+- Everything is computed in exact fractions. A float that comes in counts as the decimal it
+  is written as.
 
 ## In the code
 
-Every method is a function of `wahlwerk.calc` with the same signature, so any of them can
+Every method is a function of `wahlwerk.calc` ([by itself](../calc.md)) with the same signature, so any of them can
 be the `method` of `wahlwerk.rules.ApportionSeats`. A reform that replaces the method
 changes one setting of one step.
 

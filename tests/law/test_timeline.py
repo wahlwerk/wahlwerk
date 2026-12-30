@@ -30,7 +30,7 @@ from wahlwerk.rules import (
 from wahlwerk.systems.de import LAWS, LWG_2021_SEC_40, LWG_2025_SEC_40
 from wahlwerk.timeline import Timeline
 
-ARCHIVE = Path(__file__).parents[2] / "wahlwerk-data"
+ARCHIVE = Path(__file__).parents[3] / "wahlwerk-data"
 BODY = "de.st.landtag"
 NOMINATION, ELECTION_DAY, FIRST = date(2026, 2, 1), date(2026, 9, 6), date(2026, 10, 6)
 BEGAN = {DAY_FIRST_MET: FIRST, BY_ELECTIONS_DUE: frozenset[str]()}

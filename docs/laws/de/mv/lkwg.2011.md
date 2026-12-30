@@ -67,5 +67,5 @@ themselves; the two lists were read on 2026-12-30.
 
 The Landtag elections of 2011, 2016, 2021 and 2026 come out as published: per party,
 split into Wahlkreis and list seats, and Wahlkreis by Wahlkreis
-(`tests/golden/test_de_landtag.py`). 2021 is the case for Sec. 58 (6): 71 seats rise
+(`tests/golden/de/test_landtag.py`). 2021 is the case for Sec. 58 (6): 71 seats rise
 to 79.

@@ -16,7 +16,7 @@ about who is present, the majority is about who votes for something.
 `wahlwerk.model.Quorum`, made by `wahlwerk.rules.CheckQuorum` and read by
 `DecideByMajority(needs_quorum=True)`. The members present are `present` in
 `division.toml` (`docs/bundle.md`). The tests are in
-`tests/test_quorum_and_two_thirds.py`.
+`tests/systems/de/st/test_verf_art51_art78.py`.
 
 ## In Germany
 

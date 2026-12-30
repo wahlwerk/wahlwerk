@@ -15,7 +15,7 @@ with its name, its type and a sentence that says what it is.
 ## In the code
 
 `wahlwerk.facts.Fact`. The checks are in `wahlwerk.engine`, the tests in
-`tests/test_engine.py`.
+`tests/engine/test_engine.py`.
 
 ## In Germany
 

@@ -21,7 +21,7 @@ from wahlwerk.rules import ELECTION, get_election_inputs
 from wahlwerk.systems.de import LAWS
 from wahlwerk.trace import Trace
 
-ARCHIVE = Path(__file__).parents[3] / "wahlwerk-data" / "elections"
+ARCHIVE = Path(__file__).parents[4] / "wahlwerk-data" / "elections"
 
 # election -> (law expected, seats of the chamber, rounds of the loop that were kept)
 ELECTIONS = {

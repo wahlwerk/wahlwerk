@@ -144,7 +144,7 @@ terms/<country>/<land>/<body>/<day of the election>/
   it out. The published answer lies in `official/`.
 
 A by-election has no place in this format yet, because none is on record. It is added to
-the timeline by hand, as `tests/test_by_election.py` does.
+the timeline by hand, as `tests/systems/de/st/test_lwg_sec43.py` does.
 
 `wahlwerk.io.read_term` reads and checks the folder, `write_term` writes it, and
 `LAWS.run_term(term, election)` gives the [timeline](concepts/timeline.md).

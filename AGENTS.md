@@ -24,8 +24,8 @@ io         reads and writes files; the only place that does
 engine     runs a protocol and writes the trace
 rules/     steps that know no country: election, ballot, membership
 model      tally, units, options, mandates, chamber, motion, division, decision
-indices    numbers that describe a result and decide nothing, from calc only
-calc       formulas on plain numbers
+calc/      functions on plain numbers: apportionment/, indices/, majorities, thresholds;
+           imports nothing of wahlwerk
 core       errors, facts, trace
 ```
 
@@ -37,7 +37,7 @@ core       errors, facts, trace
 
 ## Every part works by itself
 
-- A formula takes plain numbers, a step runs alone with `run_protocol`, and a chamber, a
+- A formula takes plain numbers of any kind, by name or in a list, a step runs alone with `run_protocol`, and a chamber, a
   vote or a timeline can be typed in by hand. None of them needs a law, an archive or an
   election.
 - A new part gets its few lines in `examples/parts.py`, which a test runs.
@@ -48,7 +48,8 @@ core       errors, facts, trace
   `dict.get(key, 0)` that hides a missing key.
 - Every step records what it read and wrote in the trace. A step that does not apply
   records why.
-- Counts and seats are `int`, shares are `fractions.Fraction`. No float decides a seat.
+- Counts and seats are `int`, shares are `fractions.Fraction`. No float decides a seat:
+  `calc` takes floats and makes them exact before it computes.
 - A tie is a result. It is settled by a recorded lot or it stops the run.
 
 ## Docs are part of the change

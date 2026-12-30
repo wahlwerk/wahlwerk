@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 from fractions import Fraction
 
-from wahlwerk import Trace, calc, indices, run_protocol
+from wahlwerk import Trace, calc, run_protocol
 from wahlwerk.draw import draw_chamber
 from wahlwerk.model import (
     Chamber,
@@ -46,10 +46,11 @@ HALF = Fraction(1, 2)
 passed = calc.compute_passing_share(VOTES, Fraction(5, 100))
 SEATS, tied = calc.compute_sainte_lague({name: VOTES[name] for name in passed}, 10)
 print("seats:", SEATS, "tied:", tied)
+print("the same from a list:", calc.compute_sainte_lague([470, 350, 140], 10))
 
 # %% Numbers that describe a result: how many parties count, and how much power each has
-print("effective number of parties:", float(indices.compute_effective_number(VOTES)))
-print("power:", indices.compute_shapley_shubik(SEATS))
+print("effective number of parties:", float(calc.compute_effective_number(VOTES)))
+print("power:", calc.compute_shapley_shubik(SEATS))
 
 # %% One step of an electoral law: the threshold, with its trace
 votes_by_party = Counts("list", "country", "party", {"country": VOTES})

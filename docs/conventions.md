@@ -9,7 +9,7 @@ a tool can check.
 | --- | --- | --- |
 | Module | snake_case, one concept or one layer | `trace.py`, `rules/ballot.py` |
 | A law | one module per law, in the folder of its country and Land | `systems/de/st/lwg.py` |
-| Test | `test_<what is tested>.py` | `tests/test_bundle.py` |
+| Test | `test_<what is tested>.py`, in the folder of the part it tests | `tests/io/test_bundle.py` |
 | Concept page | the name of the concept | `docs/concepts/tally.md` |
 | Law page | the id of the law, as a path | `docs/laws/de/st/lwg.2021.md` |
 | Decision | number and a few words | `docs/decisions/0011-phases.md` |
@@ -124,7 +124,7 @@ comment that repeats the line below it.
 ## Type hints
 
 Everywhere: arguments, return values, class attributes, private helpers, tests.
-`mypy` in strict mode runs with the tests (`tests/test_typing.py`).
+`mypy` in strict mode runs with the tests (`tests/repository/test_typing.py`).
 
 ## Data classes
 

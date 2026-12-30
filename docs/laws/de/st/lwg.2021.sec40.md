@@ -51,6 +51,6 @@ The by-election itself is [de.st.lwg.2021.sec43](lwg.2021.sec43.md).
 
 Five changes in the 8th Landtag, from October 2021 to September 2023: the person the law
 names is the one the Landeswahlleiterin named each time (Drs. 8/245 neu, 8/246, 8/2978,
-8/3083, `tests/golden/test_de_st_landtag_term_2021.py`). Drs. 8/2978 says that who
+8/3083, `tests/golden/de/st/test_term_2021.py`). Drs. 8/2978 says that who
 declines is out for the rest of the term, as Sec. 47 (1) is read here. Also invented
-departures (`tests/test_timeline.py`).
+departures (`tests/law/test_timeline.py`).

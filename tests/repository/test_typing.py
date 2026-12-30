@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mypy import api
 
-REPOSITORY_ROOT: Path = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT: Path = Path(__file__).resolve().parents[2]
 
 
 def test_mypy_strict_passes() -> None:

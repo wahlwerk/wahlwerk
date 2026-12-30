@@ -53,5 +53,5 @@ Drs. 9/48 of 20 October 2026
 ## Tested against
 
 The 8th Landtag: six Fraktionen at the beginning, thirteen changes, and the sizes at the
-end (Drs. 8/7461, pp. 4 to 13, `tests/golden/test_de_st_landtag_term_2021.py`). Also
-invented members (`tests/test_caucus_rule.py`).
+end (Drs. 8/7461, pp. 4 to 13, `tests/golden/de/st/test_term_2021.py`). Also
+invented members (`tests/systems/de/st/test_verf_art47.py`).

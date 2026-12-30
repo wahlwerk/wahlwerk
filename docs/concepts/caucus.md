@@ -22,13 +22,13 @@ follow from the election.
 `wahlwerk.model.Caucus`, `Chamber.with_caucuses_by_party`, `get_caucus_of` and
 `get_seats_by_caucus`. A named ballot is added up per caucus by
 `wahlwerk.rules.CountBallotByCaucus`. The tests are in
-`tests/test_caucus_and_named_votes.py`.
+`tests/rules/test_caucus_and_named_votes.py`.
 
 A change is a `wahlwerk.model.CaucusChange`, carried out by the step
 `wahlwerk.rules.MoveToCaucus` in the phase `caucus`. A law for it is found under the matter
 `caucus`, and what it needs of the election (who passed the threshold, how many members a
 caucus needs) comes from the [timeline](timeline.md). The tests are in
-`tests/test_caucus_rule.py`.
+`tests/systems/de/st/test_verf_art47.py`.
 
 ## In Germany
 

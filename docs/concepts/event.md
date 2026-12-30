@@ -28,7 +28,7 @@ join. This page is about leaving and following.
 `wahlwerk.model.ByElection` with a tally of its own, under the matter `by-election`; its
 last step is `FillByElection`. The chamber of a day comes from the
 [timeline](timeline.md). The tests are in
-`tests/test_timeline.py` and `tests/test_by_election.py`.
+`tests/law/test_timeline.py` and `tests/systems/de/st/test_lwg_sec43.py`.
 
 ## In Germany
 

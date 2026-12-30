@@ -11,7 +11,7 @@ import pytest
 
 from wahlwerk import Law, LawError, LawRegistry, MissingFactError, Trace, UnresolvedTieError
 
-TOY: dict[str, Any] = runpy.run_path(str(Path(__file__).parents[1] / "examples" / "toy_law.py"))
+TOY: dict[str, Any] = runpy.run_path(str(Path(__file__).parents[2] / "examples" / "toy_law.py"))
 TOY_LAW: Law = TOY["TOY_LAW"]
 
 

@@ -70,12 +70,12 @@ ballot with several candidates and without one therefore rests on this open ques
 ## Votes it is tested against
 
 No election has gone past the second ballot on record here. The vote on ending the term
-and the third ballot are tested on invented counts (`tests/test_de_st_verf_art65.py`).
+and the third ballot are tested on invented counts (`tests/systems/de/st/test_verf_art65.py`).
 
 The election of 8 December 2026, with three candidates: 41, 26 and 10 votes and 6
 abstentions in the first ballot, one short of the 42 that 83 members ask for; 44, 25
 and 9 votes and 5 abstentions in the second
-(`tests/golden/test_de_st_ministerpraesident_2026.py`). The counts are
+(`tests/golden/de/st/test_ministerpraesident_2026.py`). The counts are
 from the record of the Landtag, Stenografischer Bericht 9/5, pp. 8-9 and 13, read on
 2026-12-30; it also gives 83 papers cast and none invalid in each ballot, and 42 votes
 as the majority of the members.
@@ -84,6 +84,6 @@ the winner got at least 2 and 5 votes from outside his own party, which has 39 s
 
 The election of 16 September 2021: 48 votes for and 49 against in the first ballot,
 one short of the 49 that 97 members ask for; 53 for, 43 against and one abstention in
-the second (`tests/golden/test_de_st_ministerpraesident.py`). The counts are from the
+the second (`tests/golden/de/st/test_ministerpraesident_2021.py`). The counts are from the
 Landtag's magazine ZwischenRuf 03/2021, recorded in
 `wahlwerk-data/divisions/de/st/landtag/2021-09-16-ministerpraesident/`.

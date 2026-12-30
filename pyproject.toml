@@ -14,10 +14,15 @@ build-backend = "hatchling.build"
 packages = ["src/wahlwerk"]
 
 [dependency-groups]
-dev = ["mypy>=1.13", "pytest>=8", "ruff>=0.8"]
+dev = [
+    "mypy>=1.13",
+    "numpy>=2.2.6",
+    "pytest>=8",
+    "ruff>=0.8",
+]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "src/wahlwerk/calc.py", "src/wahlwerk/indices.py", "src/wahlwerk/io.py", "src/wahlwerk/rules"]
+testpaths = ["tests", "src/wahlwerk/calc", "src/wahlwerk/io.py", "src/wahlwerk/rules"]
 addopts = "--doctest-modules"
 
 [tool.ruff]
@@ -43,3 +48,9 @@ convention = "numpy"
 [tool.mypy]
 strict = true
 files = ["src", "tests", "examples"]
+
+[[tool.mypy.overrides]]
+# A mapping from numbers can also be read as a list of its keys. The calculations look for
+# names first, so both forms of a function may stand side by side.
+module = "wahlwerk.calc.*"
+disable_error_code = ["overload-overlap"]

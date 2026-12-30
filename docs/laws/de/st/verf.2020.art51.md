@@ -36,5 +36,5 @@ governs both.
 ## Votes it is tested against
 
 A motion on 20 May 2026, by name: 16 to 60, rejected (Stenografischer Bericht 8/113,
-pp. 178 to 180, read 2026-12-30, `tests/golden/test_de_st_landtag_term_2021.py`). Also
-invented counts (`tests/test_quorum_and_two_thirds.py`).
+pp. 178 to 180, read 2026-12-30, `tests/golden/de/st/test_term_2021.py`). Also
+invented counts (`tests/systems/de/st/test_verf_art51_art78.py`).

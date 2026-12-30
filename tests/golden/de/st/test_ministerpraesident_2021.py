@@ -27,7 +27,7 @@ from wahlwerk.rules import (
 from wahlwerk.systems.de import LAWS
 from wahlwerk.trace import Trace
 
-ARCHIVE = Path(__file__).parents[3] / "wahlwerk-data"
+ARCHIVE = Path(__file__).parents[5] / "wahlwerk-data"
 BODY = "de.st.landtag"
 
 

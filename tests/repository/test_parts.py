@@ -12,7 +12,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def parts() -> dict[str, Any]:
-    return runpy.run_path(str(Path(__file__).parents[1] / "examples" / "parts.py"))
+    return runpy.run_path(str(Path(__file__).parents[2] / "examples" / "parts.py"))
 
 
 def test_seats_a_vote_and_a_successor_without_a_law(parts: dict[str, Any]) -> None:

@@ -17,7 +17,7 @@ channel, and, for votes, for one option.
 ## In the code
 
 `wahlwerk.model.Tally` and `TallyRow`. The file format is in `docs/bundle.md`, the
-tests in `tests/test_bundle.py`.
+tests in `tests/io/test_bundle.py`.
 
 ## In Germany
 

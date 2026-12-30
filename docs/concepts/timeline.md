@@ -41,7 +41,7 @@ timeline.get_state(date(2025, 1, 1)).chamber.get_seats_by_caucus()
 
 `states` holds one state per run, with the seat filled again. `get_state(day)` also knows
 the days on which a seat was still vacant. Tested on the 8th Landtag of Sachsen-Anhalt
-(`tests/golden/test_de_st_landtag_term_2021.py`).
+(`tests/golden/de/st/test_term_2021.py`).
 
 The end of the term is an event like the others, `wahlwerk.model.NextChamberMeets`. The
 step `EndTerm` works out the day, under the law found by the matter `term`.
