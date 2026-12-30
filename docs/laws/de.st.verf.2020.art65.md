@@ -37,7 +37,8 @@ versions on the same day and is the same in both.
   candidates a third ballot can end without a result. The text names no fourth ballot,
   so one on record stops the run.
 - A vote of "no" is a vote cast, an abstention is not (Art. 51 (1) S. 2, (1a)). The text
-  does not say whether an invalid ballot paper is a vote cast.
+  does not say whether an invalid ballot paper is a vote cast; the votes on record had
+  none.
 - The vote on ending the term under Art. 65 (2) S. 3, 4 needs the majority of the
   members. Art. 60 (1) asks for two thirds of the members when the Landtag ends its
   term on its own motion; Art. 65 is read as the special rule.
@@ -69,8 +70,10 @@ and the third ballot are tested on invented counts (`tests/test_de_st_verf_art65
 The election of 8 December 2026, with three candidates: 41, 26 and 10 votes and 6
 abstentions in the first ballot, one short of the 42 that 83 members ask for; 44, 25
 and 9 votes and 5 abstentions in the second
-(`tests/golden/test_de_st_ministerpraesident_2026.py`). The counts are from two
-secondary sources that agree; the record of the Landtag itself is not retrieved yet.
+(`tests/golden/test_de_st_ministerpraesident_2026.py`). The counts are
+from the record of the Landtag, Stenografischer Bericht 9/5, pp. 8-9 and 13, read on
+2026-12-30; it also gives 83 papers cast and none invalid in each ballot, and 42 votes
+as the majority of the members.
 The test also derives, from the chamber the election of 6 September 2026 formed, that
 the winner got at least 2 and 5 votes from outside his own party, which has 39 seats.
 

@@ -4,7 +4,7 @@
 
 On record: three candidates. First ballot 41, 26 and 10 votes with 6 abstentions, one
 short of the 42 that 83 members ask for; second ballot 44, 25 and 9 with 5 abstentions.
-The counts are from secondary sources (see the division's ``division.toml``).
+The counts are from the Landtag's Stenografischer Bericht 9/5, pp. 8-9 and 13.
 """
 
 from __future__ import annotations
