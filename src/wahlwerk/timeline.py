@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from wahlwerk.errors import InputError
-from wahlwerk.model import CaucusChange, Chamber, Departure
+from wahlwerk.model import CaucusChange, Chamber, Departure, NextChamberMeets
 from wahlwerk.trace import Trace
 
 __all__ = ["State", "Timeline"]
@@ -89,6 +89,12 @@ class Timeline:
         """
         return tuple(self._states)
 
+    @property
+    def day_end(self) -> date | None:
+        """The first day the chamber is no longer in office, ``None`` if that is not known."""
+        day_end = self._facts.get("day_end")
+        return day_end if isinstance(day_end, date) else None
+
     def add(self, trace: Trace) -> State:
         """Append the state an event led to.
 
@@ -100,17 +106,23 @@ class Timeline:
         ------
         InputError
             If the run has no event, the event lies before the last state or concerns a
-            vacant seat, or the run does not start from the last state.
+            vacant seat, the term is over, or the run does not start from the last state.
         """
         last = self._states[-1]
         event = trace.get_state(-1).get("event")
-        if not isinstance(event, Departure | CaucusChange):
+        if not isinstance(event, Departure | CaucusChange | NextChamberMeets):
             raise InputError(f"a run on a timeline starts from an event, got {event!r}")
         if event.day < last.day:
             raise InputError(
                 f"the event of {event.day} lies before the last state, which began on {last.day}"
             )
-        concerned = {event.mandate} if isinstance(event, Departure) else event.mandates
+        if self.day_end is not None:
+            raise InputError(f"nothing changes a chamber whose term ended on {self.day_end}")
+        concerned: frozenset[str] = frozenset()
+        if isinstance(event, Departure):
+            concerned = frozenset({event.mandate})
+        elif isinstance(event, CaucusChange):
+            concerned = event.mandates
         vacant = sorted(concerned & self.get_state(event.day).chamber.vacant)
         if vacant:
             raise InputError(f"on {event.day} nobody holds the mandates {vacant[:3]}")
@@ -146,8 +158,13 @@ class Timeline:
         Raises
         ------
         InputError
-            If the body had not met yet.
+            If the body had not met yet, or its term was over.
         """
+        if self.day_end is not None and on >= self.day_end:
+            raise InputError(
+                f"the term of {self.body!r} that began on {self._states[0].day} ended on "
+                f"{self.day_end}; the chamber of {on} is another one"
+            )
         found = [state for state in self._states if state.day <= on]
         if not found:
             raise InputError(

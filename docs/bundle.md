@@ -123,7 +123,8 @@ terms/<body>/<day of the election>/
   official/          optional: who followed, as published
 ```
 
-- `term.toml` holds `schema`, `body`, `election` and `first_met` (days), `lists` (the
+- `term.toml` holds `schema`, `body`, `election` and `first_met` (days), `next_met`
+  (the day the next chamber first met, once it has), `lists` (the
   parties whose list is on record), optionally `[nominations]` (per party, the day its
   list was chosen) and `[source]`.
 - `holders.csv` says who took which mandate after the election, by the mandate ids of the

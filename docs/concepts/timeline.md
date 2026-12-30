@@ -7,6 +7,8 @@ election formed, and the chamber after each [event](event.md).
 
 - The first state is the run of the election, from the day the body first met.
 - Every later state is the run of one event, and it starts from the state before it.
+- It ends when the law says the term is over. From that day on it has no chamber, and
+  nothing can change it any more.
 - The days never go back. Several events can fall on one day; the last one counts.
 - What the runs leave behind, such as who passed the threshold and who can still follow,
   the next one starts from. Other values are refused.
@@ -15,7 +17,8 @@ election formed, and the chamber after each [event](event.md).
 
 ## In the code
 
-`wahlwerk.timeline.Timeline`, with `add`, `states`, `facts` and `get_state(day)`. A run is given
+`wahlwerk.timeline.Timeline`, with `add`, `states`, `facts`, `day_end` and
+`get_state(day)`. A run is given
 the last run as the origin of its chamber:
 
 ```python
@@ -40,9 +43,11 @@ timeline.get_state(date(2025, 1, 1)).chamber.get_seats_by_caucus()
 the days on which a seat was still vacant. Tested on the 8th Landtag of Sachsen-Anhalt
 (`tests/golden/test_de_st_landtag_term_2021.py`).
 
-The end of a term is not an event yet.
+The end of the term is an event like the others, `wahlwerk.model.NextChamberMeets`. The
+step `EndTerm` works out the day, under the law found by the matter `term`.
 
 ## In Germany
 
 The time between two elections is the *Wahlperiode*. In Sachsen-Anhalt it ends when the
-new Landtag first meets (Art. 43 Verf. LSA, read 2026-12-30).
+new Landtag first meets (Art. 43 Verf. LSA, read 2026-12-30,
+[page](../laws/de.st.verf.2020.art43.md)).

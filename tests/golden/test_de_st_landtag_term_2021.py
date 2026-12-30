@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from wahlwerk.errors import InputError
 from wahlwerk.io import Term, read_bundle, read_division, read_term
 from wahlwerk.model import Chamber, Decision, Departure, Succession
 from wahlwerk.rules import CHAMBER, DIVISION, ELECTION, get_election_inputs
@@ -83,9 +84,9 @@ def test_two_who_declined_are_passed_over_once_and_then_off_the_list(timeline: T
     ("day", "seats"),
     [
         (date(2021, 7, 6), {"cdu": 40, "afd": 23, "linke": 12, "spd": 9, "fdp": 7, "gruene": 6}),
-        # the last change of the term; the report gives these numbers for its end
+        # the last day of the term
         (
-            date(2026, 2, 18),
+            date(2026, 10, 5),
             {"cdu": 40, "afd": 22, "linke": 11, "spd": 9, "fdp": 7, "gruene": 6, None: 2},
         ),
     ],
@@ -94,6 +95,12 @@ def test_the_caucuses_have_the_published_sizes(
     timeline: Timeline, day: date, seats: dict[str | None, int]
 ) -> None:
     assert timeline.get_state(day).chamber.get_seats_by_caucus() == seats
+
+
+def test_the_term_ends_when_the_9th_landtag_meets(timeline: Timeline) -> None:
+    assert timeline.day_end == date(2026, 10, 6)
+    with pytest.raises(InputError, match="ended on 2026-10-06"):
+        timeline.get_state(date(2026, 10, 6))
 
 
 def test_the_size_a_caucus_needs_is_the_published_one(timeline: Timeline) -> None:

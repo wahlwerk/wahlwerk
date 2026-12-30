@@ -16,11 +16,11 @@ from wahlwerk.errors import InputError
 from wahlwerk.io import Term, read_term, write_term
 from wahlwerk.law import LawRegistry
 from wahlwerk.model import CaucusChange, Chamber, Departure, Mandate, Reserve, ReserveList
-from wahlwerk.systems.de import LWG_2021_SEC_40, LWG_2025_SEC_40
+from wahlwerk.systems.de import LWG_2021_SEC_40, LWG_2025_SEC_40, VERF_2020_ART_43
 
 BODY = "de.st.landtag"
 ELECTED, MET = date(2024, 6, 2), date(2024, 7, 1)
-LAWS = LawRegistry([LWG_2021_SEC_40, LWG_2025_SEC_40])
+LAWS = LawRegistry([LWG_2021_SEC_40, LWG_2025_SEC_40, VERF_2020_ART_43])
 SEATS = ("list.a.001", "list.a.002", "list.b.001")
 
 
@@ -62,7 +62,8 @@ def test_a_term_reads_back_as_it_was_written(tmp_path: Path) -> None:
         CaucusChange(MET, None, frozenset({"list.b.001"})),
         CaucusChange(date(2024, 9, 1), None, frozenset({"list.a.001"})),
     )
-    term = replace(make_term(FIRST, SECOND, LATE), caucus_changes=changes)
+    term = make_term(FIRST, SECOND, LATE)
+    term = replace(term, caucus_changes=changes, day_next_met=date(2029, 7, 2))
     write_term(term, tmp_path)
     assert read_term(tmp_path) == term
 
@@ -89,6 +90,24 @@ def test_each_departure_runs_under_the_law_of_its_day() -> None:
     late = Departure(date(2025, 3, 3), "list.a.001", "resignation")
     timeline = LAWS.run_term(make_term(late), run_election())
     assert timeline.states[-1].chamber.get_mandate("list.a.001").holder == "dea"
+
+
+def test_a_term_ends_when_the_next_chamber_meets() -> None:
+    ended = replace(make_term(FIRST), day_next_met=date(2029, 7, 2))
+    timeline = LAWS.run_term(ended, run_election())
+    assert timeline.day_end == date(2029, 7, 2)
+    assert timeline.states[-1].trace.entries[-1].provision == "Art. 43 S. 2"
+    # the last day still has the chamber as the last departure left it
+    last = timeline.get_state(date(2029, 7, 1)).chamber
+    assert last.get_mandate("list.a.001").holder == "cem"
+    with pytest.raises(InputError, match="the chamber of 2029-07-02 is another one"):
+        timeline.get_state(date(2029, 7, 2))
+    with pytest.raises(InputError, match="whose term ended on 2029-07-02"):
+        timeline.add(timeline.states[-1].trace)
+    # a term that has not ended has no last day
+    assert LAWS.run_term(make_term(FIRST), run_election()).day_end is None
+    with pytest.raises(InputError, match="but the next chamber met on 2024-09-02"):
+        replace(make_term(FIRST), day_next_met=date(2024, 9, 2))
 
 
 def test_a_missing_day_of_nomination_stops_only_a_run_that_needs_it() -> None:

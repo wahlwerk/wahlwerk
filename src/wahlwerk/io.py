@@ -23,6 +23,7 @@ from wahlwerk.model import (
     Division,
     Hierarchy,
     Lot,
+    NextChamberMeets,
     Reserve,
     ReserveList,
     Tally,
@@ -549,6 +550,8 @@ class Term:
     caucus_changes : tuple of CaucusChange
         Who joined or left a caucus, in the order of the days. The caucuses the chamber
         began with are changes of the day it first met. Empty if nothing is on record.
+    day_next_met : date or None
+        The day the chamber elected next first met. ``None`` if it has not met yet.
     """
 
     body: str
@@ -559,6 +562,7 @@ class Term:
     reserves: Mapping[str, ReserveList]
     source: Mapping[str, object] = field(default_factory=dict)
     caucus_changes: tuple[CaucusChange, ...] = ()
+    day_next_met: date | None = None
 
     def __post_init__(self) -> None:
         if self.day_first_met < self.day_election:
@@ -575,25 +579,35 @@ class Term:
                     f"the {what} are listed in the order of their days and none lies before "
                     f"the first meeting on {self.day_first_met}"
                 )
+            if self.day_next_met is not None and days and days[-1] >= self.day_next_met:
+                raise InputError(
+                    f"the {what} go on to {days[-1]}, but the next chamber met on "
+                    f"{self.day_next_met}"
+                )
 
-    def get_events(self) -> tuple[Departure | CaucusChange, ...]:
-        """Everything that changed the chamber, in order.
+    def get_events(self) -> tuple[Departure | CaucusChange | NextChamberMeets, ...]:
+        """Everything that changed the chamber, in order, and what ended its term.
 
         On one day a departure comes first, because the successor may join a caucus on
         the same day.
         """
-        events: list[Departure | CaucusChange] = [*self.departures, *self.caucus_changes]
+        events: list[Departure | CaucusChange | NextChamberMeets] = [
+            *self.departures,
+            *self.caucus_changes,
+        ]
+        if self.day_next_met is not None:
+            events.append(NextChamberMeets(self.day_next_met))
         return tuple(sorted(events, key=lambda event: event.day))
 
 
 def read_term(directory: str | Path) -> Term:
     """Read and check the record of a term in ``directory``.
 
-    The folder holds ``term.toml`` (body, election, first_met, lists, the nominations and
-    the source), ``holders.csv`` with the columns ``mandate,holder``, ``departures.csv``
-    with ``day,mandate,reason,day_followed``, ``reserves.csv`` with
-    ``party,name,left_party_on,out_because`` and ``caucuses.csv`` with
-    ``day,mandate,caucus``.
+    The folder holds ```term.toml``` (body, election, first_met, next_met if the next
+    chamber has met, lists, the nominations and the source), ```holders.csv``` with the
+    columns ```mandate,holder```, ```departures.csv``` with```day,mandate,reason,day_followed```,
+    ```reserves.csv``` with ```party,name,left_party_on,out_because``` and ```caucuses.csv``` with
+    ```day,mandate,caucus```.
 
     Raises
     ------
@@ -665,6 +679,7 @@ def read_term(directory: str | Path) -> Term:
             body=_text(declared, "body", where),
             day_election=day_election,
             day_first_met=_day(declared, where, "first_met"),
+            day_next_met=_day(declared, where, "next_met") if "next_met" in declared else None,
             holders=holders,
             departures=tuple(departures),
             reserves={
@@ -713,6 +728,7 @@ def write_term(term: Term, directory: str | Path) -> None:
         f"body = {_toml(term.body)}",
         f"election = {term.day_election.isoformat()}",
         f"first_met = {term.day_first_met.isoformat()}",
+        *([f"next_met = {term.day_next_met.isoformat()}"] if term.day_next_met else []),
         f"lists = {_toml(list(term.reserves))}",
     ]
     for name, table in (("nominations", nominations), ("source", term.source)):

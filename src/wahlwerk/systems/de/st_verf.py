@@ -3,6 +3,7 @@
 The rules of it that are built are each a law object of its own, because each governs
 another matter. Every one has its page in ``docs/laws/``:
 
+- Art. 43, when the term of a Landtag ends.
 - Art. 47, the Fraktionen: who may form one, and who may join.
 - Art. 51, a motion: a quorum, and the majority of the votes cast.
 - Art. 65, the election of the Ministerpräsident: two ballots by the majority of the
@@ -23,17 +24,26 @@ from wahlwerk.rules import (
     CHANGE_OF_CAUCUS,
     DIVISION,
     DIVISION_END_OF_TERM,
+    NEXT_CHAMBER_MEETS,
     SIZE_CAUCUS,
+    TERM_MATTER,
     CheckQuorum,
     CountBallot,
     DecideByMajority,
     DecideEndOfTerm,
+    EndTerm,
     MoveToCaucus,
     RepeatBallots,
     get_counts_fact,
 )
 
-__all__ = ["VERF_2020_ART_47", "VERF_2020_ART_51", "VERF_2020_ART_65", "VERF_2020_ART_78"]
+__all__ = [
+    "VERF_2020_ART_43",
+    "VERF_2020_ART_47",
+    "VERF_2020_ART_51",
+    "VERF_2020_ART_65",
+    "VERF_2020_ART_78",
+]
 
 VERSION_2020 = (
     "Verfassung des Landes Sachsen-Anhalt vom 16. Juli 1992 (GVBl. LSA S. 600), zuletzt "
@@ -43,6 +53,18 @@ SOURCE_2020 = (
     "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
     "Gesetze_8.WP/2022_07_Landesverfassung_LV.pdf"
 )
+
+VERF_2020_ART_43 = Law(
+    id="de.st.verf.2020.art43",
+    title="Verfassung des Landes Sachsen-Anhalt, Artikel 43: Wahlperiode",
+    body="de.st.landtag",
+    matter=TERM_MATTER,
+    version=VERSION_2020,
+    source=SOURCE_2020,
+    inputs=(CHAMBER, NEXT_CHAMBER_MEETS),
+    protocol=(Phase("term", (EndTerm(provision="Art. 43 S. 2"),)),),
+)
+"""Art. 43: a Landtag is in office until the next one meets."""
 
 VERF_2020_ART_47 = Law(
     id="de.st.verf.2020.art47",

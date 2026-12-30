@@ -11,8 +11,8 @@ from wahlwerk.engine import Loop, Phase, Step, check_protocol, get_steps_with_ph
 from wahlwerk.errors import LawError, MissingFactError
 from wahlwerk.facts import Fact
 from wahlwerk.io import Term
-from wahlwerk.model import CaucusChange, Departure
-from wahlwerk.rules import CAUCUS_MATTER, SUCCESSION_MATTER
+from wahlwerk.model import CaucusChange, Departure, NextChamberMeets
+from wahlwerk.rules import CAUCUS_MATTER, SUCCESSION_MATTER, TERM_MATTER
 from wahlwerk.timeline import Timeline
 from wahlwerk.trace import Trace
 
@@ -21,6 +21,7 @@ __all__ = ["Law", "LawRegistry"]
 MATTER_BY_EVENT: Mapping[type, str] = {
     Departure: SUCCESSION_MATTER,
     CaucusChange: CAUCUS_MATTER,
+    NextChamberMeets: TERM_MATTER,
 }
 """Per kind of event, the matter its law is found by."""
 

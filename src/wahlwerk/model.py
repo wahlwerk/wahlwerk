@@ -25,6 +25,7 @@ __all__ = [
     "Hierarchy",
     "Lot",
     "Mandate",
+    "NextChamberMeets",
     "Quorum",
     "Reserve",
     "ReserveList",
@@ -665,6 +666,19 @@ class CaucusChange:
     day: date
     caucus: str | None
     mandates: frozenset[str]
+
+
+@dataclass(frozen=True)
+class NextChamberMeets:
+    """The chamber elected next meets for the first time.
+
+    Parameters
+    ----------
+    day : date
+        The day of that meeting.
+    """
+
+    day: date
 
 
 @dataclass(frozen=True)

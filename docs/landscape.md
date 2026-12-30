@@ -2,7 +2,7 @@
 
 Which programs do part of what wahlwerk does, and what they leave open. Read on 30 December
 2026, in the source code and the documentation of each tool. The figure of this comparison
-is made in `wahlwerk-execute` (`analyses/tools.py`). Keys in brackets are in
+is made in `wahlwerk-execute` (`analyses/tools.ipynb`). Keys in brackets are in
 [tools.bib](tools.bib).
 
 ## What only wahlwerk does, among the tools read
@@ -17,18 +17,36 @@ is made in `wahlwerk-execute` (`analyses/tools.py`). Keys in brackets are in
   relative, *One Vote, Several Parliaments*, compares three readings of one version.
 
 Three things that wahlwerk has are **not** unique. Published results are met in the tests of
-votelib, by a check in proporz and by *One Vote, Several Parliaments*. A log of every step
+votelib, by checks in proporz and apportionment and by *One Vote, Several Parliaments*. A log of every step
 is kept by interregnum. Ties are reported by most of the libraries.
 
 ## What others do and wahlwerk does not
 
-| Ability | Where to find it |
+| Ability | Where to find it | In wahlwerk |
+| --- | --- | --- |
+| Biproportional apportionment | BAZI, proporz, votelib, interregnum, voting | Planned for a later version. |
+| Ranked and approval ballots | pref_voting, VoteKit, abcvoting, votelib, interregnum | Not planned. Connectors are, see below. |
+| Polls and the chance of a majority | coalitions | Not planned. |
+| A user interface | BAZI, proporz (`run_app`), voting | Planned: the engine in the browser, on the website. |
+| A release on PyPI, CRAN or opam | All but BAZI, voting and *One Vote, Several Parliaments* | Installs from its source, no release yet. |
+| More countries | interregnum has tutorials for several, votelib tests for several | One country so far. |
+
+## Connectors
+
+A connector hands data to another tool or takes it from there. None is built yet. Planned is
+the export of ranked and approval ballots to pref_voting, VoteKit and abcvoting, so that
+their methods are not written a second time.
+
+## Which tools wahlwerk can replace
+
+No tool in full today. For four of them it does the main job, and these functions are missing:
+
+| Tool | Missing in wahlwerk |
 | --- | --- |
-| Biproportional apportionment | BAZI, proporz, votelib, interregnum, voting |
-| Ranked and approval ballots | pref_voting, VoteKit, abcvoting, votelib, interregnum |
-| Polls and the chance of a majority | coalitions |
-| A user interface | BAZI, proporz (`run_app`), voting |
-| More countries | interregnum has tutorials for several, votelib tests for five |
+| apportionment | The quota method of Balinski and Young, and the check that a result stays within the quota. |
+| powerindex | The Banzhaf index and the contested garment rule, and its pie chart. |
+| electoral | Five quotas besides Hare (Droop, Hagenbach-Bischoff, Imperiali, modified Imperiali, quotas and remainders), volatility, concentration, competitiveness, two scores of nationalization. |
+| poli-sci-kit | The quotas of Droop and Hagenbach-Bischoff, the indices of diversity and of Rose and Cox-Shugart, measures of a vote's weight, the check of consistency, a bar plot of disproportionality. |
 
 ## Seat allocation
 
@@ -39,6 +57,8 @@ is kept by interregnum. Ties are reported by most of the libraries.
 | [interregnum](https://gitlab.com/wesmj/interregnum) (Python, LGPL-3.0) [wmj.Interregnum.2026] | Proportional, biproportional, preferential and compensatory methods, districts as a tree, a system written in YAML, a log of events. | Source and tutorials, among them the Bundestag of 2025. We found no check against a published result, so this counts as partly. |
 | [proporz](https://github.com/polettif/proporz) (R, GPL-3.0) [Poletti.Proporz.2026] | Divisor and largest remainder methods, biproportional apportionment, a Shiny app. | Source. `data-raw/zuerich2026.R` compares with the official result of the city of Zürich. |
 | [electoral](https://cran.r-project.org/package=electoral) (R, GPL-3) [Albuja.Electoral.2025] | Highest averages, largest remainders, scores of party systems. | Source and package description. |
+| [apportionment](https://github.com/martinlackner/apportionment) (Python, MIT) [Lackner.Apportionment.2022] | Largest remainder, six divisor methods and the quota method, with a threshold. | Source. Two examples compare with the official results of Austria and Israel. |
+| [poli-sci-kit](https://codeberg.org/andrewtavis/poli-sci-kit) (Python, BSD-3-Clause) [McAllister.Poliscikit.2026] | Largest remainder and highest averages, many indices, plots of a parliament. | Source of version 2.0.9. A tie goes to the larger party or is drawn, without a note in the result. |
 | [voting](https://github.com/smari/voting) (Python, AGPL-3.0) [McCarthy.Voting.2022] | Adjustment seats by several biproportional methods, the Icelandic and Norwegian rules, simulated votes, a web interface. | Source and README. A law is named at its method as a whole, not at each rule. A tied choice is drawn at random without a note. |
 
 ## One law as code
@@ -80,5 +100,6 @@ project in 2013/14 and 2014/15, and a thesis there verified the procedure
 - "No" means that nothing was found in what was read. It is no statement of the authors.
 - We filled the row of wahlwerk ourselves. Its members have placeholders for names where the
   archive has none, and its laws are those of two German Länder.
-- Not read: apportionment, poli-sci-kit, svvamp, whalrus, and commercial programs used by
+- "Planned" is given for wahlwerk only. The plans of the others were not read.
+- Not read: svvamp, whalrus, and commercial programs used by
   election authorities.

@@ -30,6 +30,8 @@ A change in a chamber between two elections has one phase:
     A member leaves, the seat becomes vacant, and the next person of the list takes it.
 ``caucus``
     Members form a caucus, join one or leave it.
+``term``
+    The term of the chamber ends.
 """
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ from wahlwerk.model import (
     Hierarchy,
     Lot,
     Mandate,
+    NextChamberMeets,
     Quorum,
     ReserveList,
     Succession,
@@ -69,11 +72,14 @@ __all__ = [
     "CAUCUS_MATTER",
     "CHAMBER",
     "CHANGE_OF_CAUCUS",
+    "DAY_END",
     "DECISION",
     "DECISION_END_OF_TERM",
     "DIVISION",
     "DIVISION_END_OF_TERM",
     "EVENT",
+    "NEXT_CHAMBER_MEETS",
+    "TERM_MATTER",
     "NUMBER_BALLOT",
     "QUORUM",
     "RESERVES",
@@ -105,6 +111,7 @@ __all__ = [
     "ApportionSeats",
     "DeductUnitSeats",
     "ElectOnePerUnit",
+    "EndTerm",
     "FillFromReserve",
     "FormChamber",
     "MoveToCaucus",
@@ -175,6 +182,11 @@ CHANGE_OF_CAUCUS = Fact(
     "event", CaucusChange, "What changes the chamber on a day: members join or leave a caucus."
 )
 CAUCUS_MATTER = "caucus"
+NEXT_CHAMBER_MEETS = Fact(
+    "event", NextChamberMeets, "What ends the term: the chamber elected next meets."
+)
+TERM_MATTER = "term"
+DAY_END = Fact("day_end", date, "The first day the chamber is no longer in office.")
 """The matter of every law that says who follows a member who leaves."""
 VOTES_BY_CAUCUS = Fact(
     "votes_by_caucus", dict, "Per caucus, the votes per option in the ballot counted."
@@ -1336,3 +1348,30 @@ class MoveToCaucus(Step):
                 f"{change.caucus!r} would have {len(change.mandates)}"
             )
         return {"chamber": moved}
+
+
+# ----------------------------------------------------------------------
+# term: how long the chamber is in office
+# ----------------------------------------------------------------------
+@dataclass(frozen=True, kw_only=True)
+class EndTerm(Step):
+    """End the term on the day the chamber elected next meets.
+
+    That day belongs to the new chamber.
+
+    Parameters
+    ----------
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    phases: ClassVar[frozenset[str] | None] = frozenset({"term"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (NEXT_CHAMBER_MEETS,)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (DAY_END,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        return {"day_end": cast(NextChamberMeets, facts["event"]).day}
