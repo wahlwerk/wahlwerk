@@ -22,18 +22,22 @@ from wahlwerk.model import (
     Mandate,
     Reserve,
     ReserveList,
+    UnitResult,
 )
 from wahlwerk.rules import (
     CHAMBER,
     DIVISION,
     EVENT,
+    MANDATES_UNIT,
     RESERVES,
+    SIZE_MINIMUM,
     ApplyThreshold,
     ApportionSeats,
     CountBallot,
     CountBallotByCaucus,
     DecideByMajority,
     FillFromReserve,
+    FormChamber,
     RepeatBallots,
     VacateSeat,
     compute_decision,
@@ -66,6 +70,12 @@ votes_by_party = Counts("list", "country", "party", {"country": VOTES})
 threshold = ApplyThreshold(share=Fraction(5, 100), section="list", level="country")
 trace = run_protocol([threshold], {get_counts_fact("list", "country", "party"): votes_by_party})
 print("over the threshold:", trace.get_fact("list per country and eligible party"))
+
+# %% A chamber where every seat is the seat of a unit: no lists, and nothing is divided
+won = (UnitResult("north", "ann", "red", 40), UnitResult("south", "bob", None, 35))
+form = FormChamber(has_list_seats=False)
+trace = run_protocol([form], {MANDATES_UNIT: won, SIZE_MINIMUM: 2})
+print("of units alone:", trace.get_fact("chamber"))
 
 # %% A chamber without an election: only the seats
 COUNCIL = Chamber(
