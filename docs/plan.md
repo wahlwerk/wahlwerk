@@ -41,7 +41,7 @@ sweeps, biproportional methods, ranked votes.
 | Area | Choice | Why |
 | --- | --- | --- |
 | Kind of program | A library of pure functions and data classes. Files are read and written only in `io`. | It is a scientific package, and nothing needs a server. |
-| Repositories | Three (agreed 2026-12-30): `wahlwerk` (engine, docs, examples, drawing as an optional part), `wahlwerk-data` (bundles and the makers that build them), `wahlwerk-site`. | One developer kept six code repositories in step by hand, and their docs drifted apart. Data stays apart because of its size and its licences. |
+| Repositories | Four (agreed 2026-12-30): `wahlwerk` (engine, docs, examples, drawings of a result), `wahlwerk-data` (bundles and the makers that build them), `wahlwerk-execute` (analyses and their figures), `wahlwerk-site`. | One developer kept six code repositories in step by hand, and their docs drifted apart. Data stays apart because of its size and its licences. |
 | Numbers | `int` for counts and seats, `fractions.Fraction` for shares. | A float must never decide a seat. |
 | Data classes | Frozen dataclasses in the core. Validation happens once, where data enters. | In the old engine pydantic checked every tally row and took most of the loading time. |
 | Tooling | uv, ruff, mypy in strict mode, pytest, hypothesis. | These are already in use. |
@@ -52,8 +52,6 @@ Open decisions, each for the maintainers:
 
 - The licence. Every `LICENSE` file is GPL-3.0, and the old README said Apache-2.0.
 - Whether pydantic stays at the edges (bundles, laws as JSON) or goes completely.
-- Whether drawing lives in `wahlwerk.draw` behind an extra, or stays a package of its
-  own. It has no dependencies today, so the plan takes the first.
 
 ## The five design questions
 
@@ -90,8 +88,9 @@ failure can be looked at.
 
 ## 4. How it looks
 
-The package has no interface. Drawings and the site keep the style of the old
-`wahlwerk-ui` (`old/wahlwerk-ui/STYLE.md`) and draw from a trace only.
+The package has no interface. `wahlwerk.draw` draws a chamber in the style of the first ui
+([drawing.md](drawing.md)) and has no dependencies. Figures with axes are made in
+`wahlwerk-execute` with matplotlib, in the same inks and party colours.
 
 ## 5. What it stores
 
@@ -118,7 +117,8 @@ wahlwerk-data/
   parties/<country>/
   elections/<body>/<day>/       election.toml, tally.csv, options.csv,
                                 units/<hierarchy>.csv, official/, as_found/
-  divisions/<body>/<day>-<slug>/    motion.toml, votes.csv
+  divisions/<body>/<day>-<slug>/    division.toml, ballots.csv or choices.csv
+  terms/<body>/<day>/           term.toml, holders.csv, departures.csv, reserves.csv
   makers/                       the code that builds a bundle
 ```
 
@@ -143,9 +143,9 @@ Each stage works on its own and ends with something that can be run.
 | 1. Spine (built 2026-12-30) | Errors, trace, facts with declared types, the protocol check, `run`, `Law` and its registry. Ids for units, options and mandates come in stage 2 with the data that uses them. | `uv run python examples/toy_law.py` runs a toy law of three steps and prints every state. |
 | 2. Data (built 2026-12-30) | Schema 5 (`docs/bundle.md`), a reader that raises with file and row, all twelve bundles in the new format. They were converted from the old bundles and compared count by count, not rebuilt from the published files; the old makers are ported when a bundle is next built from its source. | Every bundle loads with `read_bundle`, and its counts equal those of the old bundle. |
 | 3. Tally to chamber (built 2026-12-30) | Phases, loops, the formulas the two laws need, the general steps, the laws of Sachsen-Anhalt 2021 and Mecklenburg-Vorpommern 2011. Also built on the same day: recorded lots, eight divisor methods, and the indices of `wahlwerk.indices`. This stage is finished. | Six elections come out as published, seat for seat (`tests/golden`), and a step in a wrong phase is refused when the law is created. |
-| 4. Chamber to decision (first part built 2026-12-30) | Built: the division with any options and several candidates, the decision, majorities of the members or of the votes cast, ballots in a loop, the lookup of a law by body, day and matter, and Art. 65 (1) and (2) of the Verfassung of Sachsen-Anhalt with the vote on ending the term and the third ballot, the quorum and the majority of a motion (Art. 51) and two thirds of the members (Art. 78), a member who leaves and the successor (Sec. 40 LWG LSA in two versions), and the timeline of a body. Also built: holders of mandates with placeholders, caucuses, and named votes added up per caucus. Open: the rules of procedure that say when a group is a caucus, a real named vote and a real departure from a record, a file format for events, the end of a term as an event, by-elections. | The elections of the Ministerpräsident of 16 September 2021 and of 8 December 2026 come out as recorded, ballot by ballot, and each trace leads back to the election that formed the Landtag. |
+| 4. Chamber to decision (first part built 2026-12-30) | Built: the division with any options and several candidates, the decision, majorities of the members or of the votes cast, ballots in a loop, the lookup of a law by body, day and matter, and Art. 65 (1) and (2) of the Verfassung of Sachsen-Anhalt with the vote on ending the term and the third ballot, the quorum and the majority of a motion (Art. 51) and two thirds of the members (Art. 78), a member who leaves and the successor (Sec. 40 LWG LSA in two versions), and the timeline of a body. Also built: holders of mandates with placeholders, caucuses, and named votes added up per caucus. Also built: the record of a term in the archive, with the days a seat was vacant, and `LAWS.run_term`. Open: the rules of procedure that say when a group is a caucus, who changes caucus, the end of a term as an event, by-elections. | The elections of the Ministerpräsident of 16 September 2021 and of 8 December 2026 come out as recorded, ballot by ballot, and each trace leads back to the election that formed the Landtag. In the 8th Landtag all eight successors are the ones the Landeswahlleiterin named, and a vote by name of May 2026 leads back over all of them to the election of 2021. |
 | 5. A second system | One law of another country in `systems/`. | The change touches nothing below `systems/`. |
-| 6. Drawing and site | Drawings from a trace, the site rebuilt on them. | The law page of the site shows the same steps as the trace. |
+| 6. Drawing and site (chamber drawing built 2026-12-30) | Drawings from a trace, the site rebuilt on them. Open: the drawing of a law, and the site. | The law page of the site shows the same steps as the trace. |
 
 The riskiest part is the general model of facts in stage 1, because every later stage
 stands on it. Stage 5 is the proof that it is general.
