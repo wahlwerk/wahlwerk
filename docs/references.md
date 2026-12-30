@@ -1,12 +1,13 @@
 # References
 
-Three kinds of source, each cited in its own way.
+Four kinds of source, each cited in its own way.
 
 | Kind | Where it is recorded | How it is cited |
 | --- | --- | --- |
 | Literature (books, papers) | `docs/references.bib`, an export from Zotero | By its key, `Pukelsheim.ProportionalRepresentationApportionment.2017`. |
 | Laws and court decisions | The law's page in `docs/laws/` | By hand, provision and short name: `Sec. 35 (8) LWG LSA`. |
 | Data (results, recorded votes) | The `[source]` of the bundle in wahlwerk-data | Under the result it fed, with the attribution the publisher asks for. |
+| Other tools (programs and the papers on them) | `docs/tools.bib` | By its key, from [the landscape page](landscape.md). |
 
 ## Literature
 
@@ -38,3 +39,9 @@ version and the provision, which a bibliography cannot hold.
 
 Every bundle records publisher, title, URL, licence, attribution, the day it was
 retrieved and the checksum of the published file.
+
+## Other tools
+
+`tools.bib` holds the programs named in [landscape.md](landscape.md) and the papers that
+describe them. It is written by hand and is apart from `references.bib`, which is replaced
+whole by each export from Zotero. A program is cited with its version or the day it was read.

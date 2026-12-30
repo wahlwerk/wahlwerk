@@ -26,7 +26,8 @@ Germany is the first system. Nothing in the core knows it.
 | `docs/laws/` | One page per law version, provision by provision. |
 | `docs/conventions.md` | How names, files and docstrings are written. |
 | `docs/bundle.md` | The format election data is archived in. |
-| `docs/references.md` | How literature, laws and data are cited. |
+| `docs/references.md` | How literature, laws, data and other tools are cited. |
+| `docs/landscape.md` | Other tools, what they do and what they leave open. |
 | `docs/decisions/` | One note per settled design decision. |
 | `src/wahlwerk/` | The package. |
 | `tests/` | The tests. |
