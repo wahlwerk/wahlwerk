@@ -12,6 +12,7 @@ from wahlwerk.calc.numbers import Name, Number, get_exact, split_names
 __all__ = [
     "compute_leaders",
     "compute_majority_needed",
+    "compute_minimal_majorities",
     "compute_share_needed",
     "compute_votes_from_outside",
 ]
@@ -63,6 +64,57 @@ def compute_majority_needed(base: Number, share: Number = Fraction(1, 2)) -> int
     if base < 0:
         raise ValueError(f"a majority cannot be taken of {base}")
     return math.floor(get_exact(base) * get_exact(share)) + 1
+
+
+def compute_minimal_majorities(
+    seats: Mapping[Name, int], needed: int
+) -> tuple[tuple[Name, ...], ...]:
+    """Every group of parties that reaches a majority and needs each of its members.
+
+    If any one of them leaves, the majority is lost. Whether the parties want to work
+    together is no question of numbers.
+
+    Parameters
+    ----------
+    seats : Mapping of name to int
+        The seats of each party.
+    needed : int
+        The votes that are needed, for example from :func:`compute_majority_needed`.
+
+    Returns
+    -------
+    tuple of tuple of names
+        The groups, those with the fewest seats beyond the majority first. In each the party
+        with the most seats is the first.
+
+    Examples
+    --------
+    >>> compute_minimal_majorities({"a": 40, "b": 30, "c": 20, "d": 10}, 51)
+    (('a', 'c'), ('b', 'c', 'd'), ('a', 'b'))
+    >>> compute_minimal_majorities({"a": 40, "b": 30}, 71)
+    ()
+    """
+    if needed < 1:
+        raise ValueError(f"a majority needs at least one vote, got {needed}")
+    # the largest first: then the last party that is added is the smallest of its group, and a
+    # group that is short without it is short without any other
+    names = sorted((name for name in seats if seats[name] > 0), key=lambda name: -seats[name])
+    found: list[tuple[int, tuple[Name, ...]]] = []
+
+    def extend(group: tuple[Name, ...], held: int, start: int) -> None:
+        left = sum(seats[name] for name in names[start:])
+        if held + left < needed:
+            return
+        for place in range(start, len(names)):
+            name = names[place]
+            total = held + seats[name]
+            if total >= needed:
+                found.append((total, (*group, name)))
+            else:
+                extend((*group, name), total, place + 1)
+
+    extend((), 0, 0)
+    return tuple(group for _, group in sorted(found, key=lambda its: (its[0], len(its[1]))))
 
 
 def compute_share_needed(base: Number, share: Number) -> int:

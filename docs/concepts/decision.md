@@ -25,6 +25,13 @@ follows. That question is a division of its own with its own decision, and the r
 has to follow the order: a further ballot without the question before it, or after the
 term was ended, stops the run.
 
+## Who could decide together
+
+`wahlwerk.calc.compute_minimal_majorities(seats, needed)` lists every group of parties that
+reaches a majority and loses it if any one of them leaves. It takes seats and a number, so it
+serves a government, an amendment that needs two thirds, or any other question alike. It says
+what is possible by numbers, not what parties agree to.
+
 ## In the code
 
 For one ballot on votes given by hand, `wahlwerk.rules.compute_decision(chamber, votes,

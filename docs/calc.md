@@ -79,7 +79,7 @@ the `method` of its step.
 | `calc.apportionment.clauses` | `compute_with_minimum`, `compute_with_bonus` |
 | `calc.apportionment.claims` | `compute_contested_garment` |
 | `calc.apportionment.checks` | `compute_outside_quota`, `compute_losers`, `compute_losers_despite_votes` |
-| `calc.majorities` | `compute_leaders`, `compute_majority_needed`, `compute_share_needed`, `compute_votes_from_outside` |
+| `calc.majorities` | `compute_leaders`, `compute_majority_needed`, `compute_minimal_majorities`, `compute_share_needed`, `compute_votes_from_outside` |
 | `calc.thresholds` | `compute_passing_share` |
 | `calc.indices.disproportionality` | `compute_loosemore_hanby`, `compute_gallagher`, `compute_rae`, `compute_largest_deviation`, `compute_sainte_lague_index`, `compute_d_hondt_index`, `compute_rose`, `compute_cox_shugart`, `compute_regression_index` |
 | `calc.indices.party_systems` | `compute_effective_number`, `compute_golosov`, `compute_concentration`, `compute_competitiveness`, `compute_volatility`, `compute_nationalization`, `compute_nationalization_golosov`, `compute_system_nationalization` |

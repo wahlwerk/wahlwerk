@@ -6,6 +6,7 @@ import ast
 import sys
 from decimal import Decimal
 from fractions import Fraction
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -117,3 +118,22 @@ def test_the_package_needs_nothing_else_of_wahlwerk() -> None:
                 imported |= {alias.name for alias in node.names}
     other = {name for name in imported if not name.startswith("wahlwerk.calc")}
     assert {name.split(".")[0] for name in other} <= set(sys.stdlib_module_names)
+
+
+def test_a_minimal_majority_needs_each_of_its_members() -> None:
+    seats = {"a": 34, "b": 29, "c": 17, "d": 12, "e": 5, "f": 5, "g": 0}
+    needed = calc.compute_majority_needed(sum(seats.values()))
+    found = calc.compute_minimal_majorities(seats, needed)
+    # against every group there is
+    groups = [
+        group
+        for size in range(1, len(seats) + 1)
+        for group in combinations(seats, size)
+        if sum(seats[name] for name in group) >= needed
+        and all(sum(seats[name] for name in group) - seats[one] < needed for one in group)
+    ]
+    assert sorted(map(sorted, found)) == sorted(map(sorted, groups))
+    totals = [sum(seats[name] for name in group) for group in found]
+    assert totals == sorted(totals)
+    with pytest.raises(ValueError, match="at least one vote"):
+        calc.compute_minimal_majorities(seats, 0)

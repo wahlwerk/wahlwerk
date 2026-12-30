@@ -75,6 +75,7 @@ from wahlwerk.calc.indices import (
 from wahlwerk.calc.majorities import (
     compute_leaders,
     compute_majority_needed,
+    compute_minimal_majorities,
     compute_share_needed,
     compute_votes_from_outside,
 )
@@ -126,6 +127,7 @@ __all__ = [
     "compute_macau",
     "compute_majority_first",
     "compute_majority_needed",
+    "compute_minimal_majorities",
     "compute_modified_imperiali_quota",
     "compute_modified_sainte_lague",
     "compute_nationalization",
