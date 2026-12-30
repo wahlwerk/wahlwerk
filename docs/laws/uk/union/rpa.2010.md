@@ -17,7 +17,7 @@ day are recorded in `wahlwerk-data/laws/uk/union/rpa.2010/source.toml`.
 
 | Phase | Provision | What it says, in one line | Step | Text read |
 | --- | --- | --- | --- | --- |
-| frame | s. 1 (1) PCA 1986 | There are the constituencies described in Orders in Council, each returning a single member. | `SetChamberSize(seats=650)` | 2026-12-30; the Orders not |
+| frame | s. 1 (1) PCA 1986 | There are the constituencies described in Orders in Council, each returning a single member. | `SetChamberSizeByUnits` | 2026-12-30; the Orders not |
 | count | Sch. 1 r. 18 | The result is ascertained by counting the votes given to each candidate. | `SumVotes` | 2026-12-30 |
 | qualify | Sch. 1 r. 18, 50 (1) | The candidate to whom the majority of votes has been given is declared elected. | `ElectOnePerUnit` | 2026-12-30 |
 | qualify | Sch. 1 r. 49 | Candidates with the same number of votes are decided between by lot. | `ElectOnePerUnit` | 2026-12-30 |
@@ -29,7 +29,8 @@ The law has no phase `allocate`: nothing is divided among parties.
 
 **The 650 seats are not a number of the statute.** Section 1 (1) gives one member to each
 constituency that an Order in Council describes. The Orders were not read here. That there
-are 650 constituencies is taken from the published results of all five elections.
+are 650 constituencies is taken from the published results of all five elections, so the step
+counts the constituencies of the votes and names no number.
 
 Schedule 2 of the Act of 1986 does name a number, but as a rule for the Boundary Commissions
 that draw the constituencies, not for an election. From 16 February 2011 its rule 1 said 600,

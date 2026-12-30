@@ -143,6 +143,7 @@ def _draw_seats(
     majority: int | None,
     has_chair: bool,
     has_seats: bool,
+    has_words: bool,
     scope: str,
 ) -> Drawing:
     """The seats of ``groups`` on their places, in their order from left to right."""
@@ -155,22 +156,32 @@ def _draw_seats(
             f"a majority lies between 1 and {total - 1} of {total} seats, got {majority}"
         )
 
-    # Frame: everything between the highest seat and the floor.
-    top = _PAD + (0 if majority is None else FONT_SIZE_PX + 6)
-    scale = (width / 2 - _PAD) / (1 + seat_r)
-    highest = max([y for _, y in centres], default=1.0) + seat_r
-    lowest = min([y for _, y in centres], default=0.0) - seat_r
-    lowest = min(lowest, layout.hub[1] - layout.hub_radius) if layout.hub[1] > 0 else lowest
+    # Frame: the one of the plan, or everything between the highest seat and the floor.
+    # The rim of a framed drawing grows with its width, so that two drawings of different widths
+    # lie exactly on each other when they are shown in the same size.
+    pad = _PAD if layout.frame is None else width / 120
+    top = pad + (FONT_SIZE_PX + 6 if majority is not None and has_words else 0)
+    if layout.frame is not None:
+        scale = (width / 2 - pad) / layout.frame.half_width
+        lowest = layout.frame.floor
+        highest = lowest + layout.frame.height
+    else:
+        scale = (width / 2 - _PAD) / (1 + seat_r)
+        highest = max([y for _, y in centres], default=1.0) + seat_r
+        lowest = min([y for _, y in centres], default=0.0) - seat_r
+        if layout.hub[1] > 0:
+            lowest = min(lowest, layout.hub[1] - layout.hub_radius)
     cx, cy = width / 2, top + highest * scale
-    floor = cy - lowest * scale + 2
+    floor = cy - lowest * scale + pad
 
     def at(point: Point) -> Point:
         return cx + point[0] * scale, cy - point[1] * scale
 
     shows_chair = has_chair and not layout.is_round
+    height = floor + pad + (3 * CHAIR_PX if shows_chair else 0)
     drawing = Drawing(
         width,
-        math.ceil(floor + _PAD + (3 * CHAIR_PX if shows_chair else 0)),
+        math.ceil(height) if layout.frame is None else height,
         scope=scope,
         label=f"{total} seats",
     )
@@ -182,7 +193,7 @@ def _draw_seats(
 
     # Structure: the floor, and the chair in front of it.
     if not layout.is_round:
-        drawing.line("structure", _PAD, floor, width - _PAD, floor)
+        drawing.line("structure", pad, floor, width - pad, floor)
     if shows_chair:
         for side in (-1, 0, 1):
             drawing.add(
@@ -225,19 +236,25 @@ def _draw_seats(
         mark = _get_mark(layout, majority, total, has_seats)
         points = " ".join(",".join(map(format_number, at(point))) for point in mark.points)
         drawing.add("dimension", "polyline", {"class": "dimension", "points": points})
-        x, y = at(mark.label)
-        text = f"majority {majority}"
-        room = len(text) * LETTER_WIDTH_PX / 2 + _PAD
-        drawing.label(min(max(x, room), width - room), y - 6, text, ink="faint")
+        if has_words:
+            x, y = at(mark.label)
+            text = f"majority {majority}"
+            room = len(text) * LETTER_WIDTH_PX / 2 + _PAD
+            drawing.label(min(max(x, room), width - room), y - 6, text, ink="faint")
 
     # Labels: the total on the free floor, as large as it fits there, and what it counts.
-    x, y = at(layout.hub)
-    size = max(FONT_SIZE_PX, round(TOTAL_SIZE * layout.hub_radius * scale))
-    base = y - FONT_SIZE_PX if layout.hub[1] == 0 and not layout.is_round else y + 0.2 * size
+    if layout.frame is not None:
+        x, base = at((0.0, layout.frame.floor + layout.frame.number_base))
+        size = max(float(FONT_SIZE_PX), layout.frame.number_size * scale)
+    else:
+        x, y = at(layout.hub)
+        size = max(FONT_SIZE_PX, round(TOTAL_SIZE * layout.hub_radius * scale))
+        base = y + 0.2 * size if layout.hub[1] or layout.is_round else y - FONT_SIZE_PX
     number = drawing.label(x, base, str(total), ink="strong", is_name=True)
     number.set("class", "label strong name total")
-    number.set("style", f"font-size:{size}px")
-    drawing.label(x, base + FONT_SIZE_PX - 2, "seats", ink="faint")
+    number.set("style", f"font-size:{format_number(size)}px")
+    if has_words:
+        drawing.label(x, base + FONT_SIZE_PX - 2, "seats", ink="faint")
     return drawing
 
 
@@ -289,6 +306,7 @@ def draw_chamber(
     side_left: Collection[str | None] = (),
     has_chair: bool = False,
     has_seats: bool = True,
+    has_words: bool = True,
 ) -> Svg:
     """Draw every seat of a chamber.
 
@@ -315,6 +333,8 @@ def draw_chamber(
     has_seats : bool
         Whether every seat is drawn. Without them each party is one plain shape, as long as
         its share of the seats, with their number on it where there is room.
+    has_words : bool
+        Whether words stand beside the numbers. A page in another language says them itself.
 
     Returns
     -------
@@ -329,7 +349,7 @@ def draw_chamber(
     """
     groups, layout = _arrange(_get_groups(chamber, colors), plan, side_left)
     scope = compute_scope_id(
-        "chamber", groups, width, majority, layout.centres, has_chair, has_seats
+        "chamber", groups, width, majority, layout.centres, has_chair, has_seats, has_words
     )
     return _draw_seats(
         groups,
@@ -338,6 +358,7 @@ def draw_chamber(
         majority=majority,
         has_chair=has_chair,
         has_seats=has_seats,
+        has_words=has_words,
         scope=scope,
     ).svg()
 
@@ -353,6 +374,7 @@ def draw_chamber_card(
     side_left: Collection[str | None] = (),
     has_chair: bool = False,
     has_seats: bool = True,
+    has_words: bool = True,
 ) -> Html:
     """Draw a chamber on a card with a title and the seats per party, for a notebook.
 
@@ -360,7 +382,7 @@ def draw_chamber_card(
     """
     groups, layout = _arrange(_get_groups(chamber, colors), plan, side_left)
     scope = compute_scope_id(
-        "card", groups, title, width, majority, layout.centres, has_chair, has_seats
+        "card", groups, title, width, majority, layout.centres, has_chair, has_seats, has_words
     )
     drawing = _draw_seats(
         groups,
@@ -369,6 +391,7 @@ def draw_chamber_card(
         majority=majority,
         has_chair=has_chair,
         has_seats=has_seats,
+        has_words=has_words,
         scope=f"{scope}-plot",
     )
     rows = "".join(

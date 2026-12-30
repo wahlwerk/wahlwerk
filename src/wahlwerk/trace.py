@@ -86,6 +86,7 @@ class Trace:
         self._inputs: dict[str, object] = dict(inputs)
         self._origins: dict[str, Trace] = origins
         self._entries: list[Entry] = []
+        self._now: dict[str, object] = dict(inputs)  # the facts after the last entry
 
     # ------------------------------------------------------------------
     # Writing
@@ -113,7 +114,7 @@ class Trace:
             being skipped and wrote something all the same.
         """
         reads = tuple(reads)
-        known = self.get_fact_names()
+        known = self._now.keys()
         missing = [name for name in reads if name not in known]
         if missing:
             raise MissingFactError(
@@ -142,6 +143,7 @@ class Trace:
             round=round,
         )
         self._entries.append(entry)
+        self._now.update(entry.writes)
         return entry
 
     def branch(self) -> Trace:
@@ -152,6 +154,7 @@ class Trace:
         """
         copy = Trace(self._inputs, origins=self._origins)
         copy._entries = list(self._entries)
+        copy._now = dict(self._now)
         return copy
 
     def adopt(self, branch: Trace) -> None:
@@ -159,6 +162,7 @@ class Trace:
         if branch._entries[: len(self._entries)] != self._entries:
             raise StepError("only a branch of this trace can be adopted")
         self._entries.extend(branch._entries[len(self._entries) :])
+        self._now = dict(branch._now)
 
     # ------------------------------------------------------------------
     # Reading
@@ -170,10 +174,7 @@ class Trace:
 
     def get_fact_names(self) -> frozenset[str]:
         """The names of all facts known so far, inputs included."""
-        names = set(self._inputs)
-        for entry in self._entries:
-            names.update(entry.writes)
-        return frozenset(names)
+        return frozenset(self._now)
 
     def get_state(self, index: int | None = None) -> dict[str, object]:
         """All facts as they stood after entry ``index``.
@@ -183,6 +184,8 @@ class Trace:
         last = len(self._entries) - 1 if index is None else index
         if not -1 <= last < len(self._entries):
             raise IndexError(f"the trace has entries 0 to {len(self._entries) - 1}, not {index}")
+        if last == len(self._entries) - 1:
+            return dict(self._now)
         state = dict(self._inputs)
         for entry in self._entries[: last + 1]:
             state.update(entry.writes)
@@ -190,10 +193,9 @@ class Trace:
 
     def get_fact(self, name: str) -> object:
         """The current value of the fact ``name``."""
-        state = self.get_state()
-        if name not in state:
-            raise MissingFactError(f"no fact {name!r}; known facts: {sorted(state)}")
-        return state[name]
+        if name not in self._now:
+            raise MissingFactError(f"no fact {name!r}; known facts: {sorted(self._now)}")
+        return self._now[name]
 
     def get_history(self, name: str) -> tuple[tuple[Entry | None, object], ...]:
         """Every value the fact ``name`` had, oldest first.

@@ -56,3 +56,4 @@ chamber -> caucuses -> motion -> division -> decision -> event
 | decision | The outcome of a ballot under the majority the law asks for. | [decision.md](decision.md) |
 | event | What changes a chamber between two elections: a member leaves, another follows. | [event.md](event.md) |
 | timeline | The chamber of a body from day to day. | [timeline.md](timeline.md) |
+| fit | The votes of one election in the form another law asks for. | [fit.md](fit.md) |

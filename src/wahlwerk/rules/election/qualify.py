@@ -22,7 +22,13 @@ from wahlwerk.rules.election.facts import (
 )
 from wahlwerk.rules.shared import MANDATES_UNIT, get_counts_fact
 
-__all__ = ["ApplyThreshold", "ApplyThresholdPerPart", "ElectOnePerUnit"]
+__all__ = [
+    "AdmitEveryParty",
+    "ApplyThreshold",
+    "ApplyThresholdPerPart",
+    "ElectNobodyPerUnit",
+    "ElectOnePerUnit",
+]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -68,6 +74,66 @@ class ElectOnePerUnit(Step):
             (option,) = lot.winners if lot else leading
             winners.append(UnitResult(unit, option, party_of[option], votes[option], lot))
         return {"mandates_unit": tuple(winners)}
+
+    def get_stand_in(self) -> Step:
+        return ElectNobodyPerUnit()
+
+
+@dataclass(frozen=True, kw_only=True)
+class ElectNobodyPerUnit(Step):
+    """Give no seat to a unit, so that every seat comes from a list.
+
+    Parameters
+    ----------
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    phases: ClassVar[frozenset[str] | None] = frozenset({"qualify"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return ()
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (MANDATES_UNIT,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        return {"mandates_unit": ()}
+
+
+@dataclass(frozen=True, kw_only=True)
+class AdmitEveryParty(Step):
+    """Let every party with a vote take part in the division: a law without a threshold.
+
+    Parameters
+    ----------
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units the votes are summed to, e.g. ``land``.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If no party has a vote.
+    """
+
+    section: str
+    level: str
+    phases: ClassVar[frozenset[str] | None] = frozenset({"qualify"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (get_counts_fact(self.section, self.level, "party"),)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (get_counts_fact(self.section, self.level, "eligible party"),)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        counts = cast(Counts, facts[self.get_reads()[0].name])
+        passed = {party for party, votes in counts.compute_column_totals().items() if votes}
+        return {self.get_writes()[0].name: _keep(self, counts, passed, Fraction(0))}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -128,6 +194,9 @@ class ApplyThreshold(Step):
             won = Counter(winner.party for winner in winners)
             passed |= {party for party in votes if won[party] >= self.number_unit_seats}
         return {self.get_writes()[0].name: _keep(self, counts, passed, self.share)}
+
+    def get_stand_in(self) -> Step:
+        return AdmitEveryParty(section=self.section, level=self.level)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -190,6 +259,9 @@ class ApplyThresholdPerPart(Step):
         for part, votes in per_part.rows.items():
             passed |= set(calc.compute_passing_share(votes, self.share, total=cast_votes[part]))
         return {self.get_writes()[0].name: _keep(self, counts, passed, self.share)}
+
+    def get_stand_in(self) -> Step:
+        return AdmitEveryParty(section=self.section, level=self.level)
 
 
 def _keep(step: Step, counts: Counts, passed: Set[str], share: Fraction) -> Counts:

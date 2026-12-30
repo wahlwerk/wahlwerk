@@ -133,6 +133,64 @@ def test_the_line_of_a_majority_touches_no_seat_and_parts_each_ring(plan: str, s
                 assert crossed % 2 == (one < number <= other), (number, one, other)
 
 
+SIZES: list[dict[str | None, int]] = [
+    {"a": 4, "b": 3},
+    {"a": 50, "b": 33},
+    {"a": 98, "b": 61},
+    {"a": 411, "b": 239},
+]
+
+
+def _get_fixed(svg: str) -> tuple[str, ...]:
+    """What must stay where it is: the size of a drawing, its floor, and its number."""
+    box = re.search(r'viewBox="([^"]+)"', svg)
+    # a circle has no floor
+    floor = re.search(r'<line class="structure"[^>]*>|</svg>', svg)
+    number = re.search(r"<text[^>]*total[^>]*>", svg)
+    assert box and floor and number
+    return box[1], floor[0], number[0]
+
+
+@pytest.mark.parametrize("plan", SEATING_PLANS)
+def test_only_the_seats_change_from_one_drawing_to_the_next(plan: str) -> None:
+    drawings = [
+        str(draw_chamber(seats, plan=plan, side_left=left, majority=majority, has_words=False))
+        for seats in SIZES
+        for left in ((), ("a",), ("b",))
+        for majority in (None, 1 + sum(seats.values()) // 2)
+    ]
+    assert len({_get_fixed(svg) for svg in drawings}) == 1
+
+
+@pytest.mark.parametrize("plan", SEATING_PLANS)
+def test_a_drawing_of_another_width_lies_exactly_on_the_first(plan: str) -> None:
+    def measure(width: int) -> list[float]:
+        svg = str(draw_chamber({"a": 60, "b": 40}, plan=plan, width=width, has_words=False))
+        box = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg)
+        total = re.search(r'total" x="([\d.]+)" y="([\d.]+)".*?font-size:([\d.]+)px', svg)
+        assert box and total
+        return [float(number) / width for number in (*box.groups(), *total.groups())]
+
+    assert measure(440) == pytest.approx(measure(640), abs=1e-4)
+
+
+def test_a_semicircle_and_opposing_benches_stand_on_one_floor() -> None:
+    drawings = [
+        str(draw_chamber({"a": 60, "b": 40}, plan=plan, has_words=False))
+        for plan in ("semicircle", "opposing_benches")
+    ]
+    assert len({_get_fixed(svg) for svg in drawings}) == 1
+
+
+@pytest.mark.parametrize("seats", [83, 97, 147, 159, 204, 650])
+def test_the_line_of_a_majority_has_few_bends(seats: int) -> None:
+    layout = compute_seat_layout(seats, "semicircle")
+    points, rings = layout.cut(seats // 2 + 1).points, len(layout.guides)
+    # one bend for each ring, and two more where the line crosses between two seats that face
+    # each other
+    assert len(points) - 2 <= rings + 2
+
+
 def test_a_government_sits_opposite_the_others() -> None:
     svg = draw_chamber(SEATS, colors=COLORS, plan="opposing_benches", side_left=["b"])
     circles = re.findall(r'id="seat-(\w+)-\d+" cx="([\d.]+)"', svg)

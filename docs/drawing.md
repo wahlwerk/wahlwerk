@@ -33,8 +33,9 @@ draw_chamber(chamber, plan="opposing_benches", side_left=["cdu", "spd"])
 `side_left` names parties that sit together on the left of the chair, such as those of a
 majority; the others follow. With `majority` a line is drawn after the seat that completes it, so
 both together show how far a majority reaches. The line runs through the gaps and touches no seat, so
-of every seat it is plain on which side it is: from ring to ring it steps to the gap of that ring. In
-a circle it also runs around the free floor and out at the bottom, because a ring is parted only by two
+of every seat it is plain on which side it is. It goes straight through as many rings as it can and
+bends only where the next gap lies too far aside, near the middle between the two seats that face each
+other there. In a circle it also runs around the free floor and out at the bottom, because a ring is parted only by two
 borders. On opposing benches the parties of `side_left` have
 the left bench for themselves, and then the two sides can differ in length. Without it each has one
 half of the seats.
@@ -48,6 +49,15 @@ A plan is a function from a number of seats to their places (`SeatLayout` in
 across the end, is handed in as a function of your own: `plan=compute_my_plan`. The drawing
 itself does not change for it. In all plans the chair is at the bottom, and the number of seats
 stands on the free floor.
+
+Every plan has a frame (`Frame`): the room of the drawing, its floor, and the place and size of the
+number. It does not depend on the number of seats, on a majority or on who sits left, so
+from one drawing to the next only the seats change. Semicircle and opposing benches have the same frame,
+and can stand side by side. A plan of your own without a frame is drawn as large as its seats need. On
+opposing benches the seats keep their size as long as neither side has more than two thirds of them.
+
+`has_words=False` leaves out the words "seats" and "majority", for a page that says them in its own
+language.
 
 The plan is a drawing and no claim about a real chamber: which plan a parliament uses is not on
 record in the archive.

@@ -86,6 +86,14 @@ class Step(ABC):
             the reason the step did not apply.
         """
 
+    def get_stand_in(self) -> Step | None:
+        """The step to run in place of this one where a law is tried without the rule.
+
+        Some rules can be left out and the law still says what happens: without a threshold
+        every party takes part. ``None`` says that nothing can take the place of this one.
+        """
+        return None
+
 
 @dataclass(frozen=True, kw_only=True)
 class Loop(Step):

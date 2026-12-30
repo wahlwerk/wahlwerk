@@ -31,6 +31,7 @@ from wahlwerk.rules import (
     MANDATES_UNIT,
     RESERVES,
     SIZE_MINIMUM,
+    AdmitEveryParty,
     ApplyThreshold,
     ApportionSeats,
     CountBallot,
@@ -70,6 +71,10 @@ votes_by_party = Counts("list", "country", "party", {"country": VOTES})
 threshold = ApplyThreshold(share=Fraction(5, 100), section="list", level="country")
 trace = run_protocol([threshold], {get_counts_fact("list", "country", "party"): votes_by_party})
 print("over the threshold:", trace.get_fact("list per country and eligible party"))
+every = AdmitEveryParty(section="list", level="country")
+assert threshold.get_stand_in() == every
+trace = run_protocol([every], {get_counts_fact("list", "country", "party"): votes_by_party})
+print("without a threshold:", trace.get_fact("list per country and eligible party"))
 
 # %% A chamber where every seat is the seat of a unit: no lists, and nothing is divided
 won = (UnitResult("north", "ann", "red", 40), UnitResult("south", "bob", None, 35))

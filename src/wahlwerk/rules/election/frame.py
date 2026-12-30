@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, cast
 
 from wahlwerk.engine import Step
+from wahlwerk.errors import StepError
 from wahlwerk.facts import Fact
-from wahlwerk.rules.election.facts import SIZE_CHAMBER, SIZE_MINIMUM
+from wahlwerk.model import Hierarchy
+from wahlwerk.rules.election.facts import HIERARCHIES, SIZE_CHAMBER, SIZE_MINIMUM
 
-__all__ = ["SetChamberSize"]
+__all__ = ["SetChamberSize", "SetChamberSizeByUnits"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -36,3 +38,37 @@ class SetChamberSize(Step):
 
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         return {"size_chamber": self.seats, "size_minimum": self.seats}
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetChamberSizeByUnits(Step):
+    """Give the chamber one seat for each unit of ``level``.
+
+    For a law that names no number, but the units that send a member each.
+
+    Parameters
+    ----------
+    level : str
+        The level of the units, e.g. ``constituency``.
+    hierarchy : str
+        The hierarchy the units stand in.
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    level: str
+    hierarchy: str = "electoral"
+    phases: ClassVar[frozenset[str] | None] = frozenset({"frame"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (HIERARCHIES,)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (SIZE_CHAMBER, SIZE_MINIMUM)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        ways = cast(dict[str, Hierarchy], facts["hierarchies"])
+        if self.hierarchy not in ways:
+            raise StepError(f"{self.name}: the vote has no hierarchy {self.hierarchy!r}")
+        seats = len(ways[self.hierarchy].get_units_at(self.level))
+        return {"size_chamber": seats, "size_minimum": seats}

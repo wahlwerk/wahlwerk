@@ -27,7 +27,7 @@ from wahlwerk.rules import (
     ELECTION_INPUTS,
     ElectOnePerUnit,
     FormChamber,
-    SetChamberSize,
+    SetChamberSizeByUnits,
     SumVotes,
 )
 
@@ -41,8 +41,10 @@ VERSION_2010 = (
 SOURCE_2010 = "https://www.legislation.gov.uk/ukpga/1983/2/schedule/1"
 
 # One member for each constituency. The Act names no number: the constituencies are
-# described in Orders in Council, and there are 650 of them.
-FRAME = Phase("frame", (SetChamberSize(seats=650, provision="s. 1 (1) PCA 1986"),))
+# described in Orders in Council, and the votes say which there are.
+FRAME = Phase(
+    "frame", (SetChamberSizeByUnits(level="constituency", provision="s. 1 (1) PCA 1986"),)
+)
 
 COUNT = Phase(
     "count",
