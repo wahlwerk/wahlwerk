@@ -12,13 +12,14 @@ import pytest
 from wahlwerk.errors import InputError
 from wahlwerk.io import get_folder
 from wahlwerk.law import Law
-from wahlwerk.systems.de import LAWS
+from wahlwerk.systems import de, uk
 
+LAWS = [*de.LAWS, *uk.LAWS]
 ROOT = Path(__file__).parents[2]
 PAGES = sorted([*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")])
 
 
-@pytest.mark.parametrize("law", list(LAWS), ids=lambda law: law.id)
+@pytest.mark.parametrize("law", LAWS, ids=lambda law: law.id)
 def test_a_law_has_its_page_where_its_id_says(law: Law) -> None:
     folder = get_folder(law.id)
     page = ROOT / "docs" / "laws" / folder.parent / f"{folder.name}.md"

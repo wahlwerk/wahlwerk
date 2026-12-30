@@ -153,7 +153,7 @@ Each stage works on its own and ends with something that can be run.
 | 2. Data (built 2026-12-30) | Schema 5 (`docs/bundle.md`), a reader that raises with file and row, all twelve bundles in the new format. They were converted from the old bundles and compared count by count, not rebuilt from the published files; the old makers are ported when a bundle is next built from its source. | Every bundle loads with `read_bundle`, and its counts equal those of the old bundle. |
 | 3. Tally to chamber (built 2026-12-30) | Phases, loops, the formulas the two laws need, the general steps, the laws of Sachsen-Anhalt 2021 and Mecklenburg-Vorpommern 2011. Built after it on the same day: the law of Berlin in the versions of 2006 and 2025, with lists per Bezirk. The versions of 1990, 1995 and 1999 followed. Also built on the same day: recorded lots, eight divisor methods, and the indices of `wahlwerk.calc.indices`. This stage is finished. | Sixteen elections come out as published, seat for seat (`tests/golden`), those of Berlin from 1990 to 2023 down to the Bezirk, and a step in a wrong phase is refused when the law is created. |
 | 4. Chamber to decision (built 2026-12-30) | Built: the division with any options and several candidates, the decision, majorities of the members or of the votes cast, ballots in a loop, the lookup of a law by body, day and matter, and Art. 65 (1) and (2) of the Verfassung of Sachsen-Anhalt with the vote on ending the term and the third ballot, the quorum and the majority of a motion (Art. 51) and two thirds of the members (Art. 78), a member who leaves and the successor (Sec. 40 LWG LSA in two versions), and the timeline of a body. Also built: holders of mandates with placeholders, caucuses, and named votes added up per caucus. Also built: the record of a term in the archive, with the days a seat was vacant, and `LAWS.run_term`. Also built: who may form a caucus and who joins or leaves one (Art. 47), the end of the term (Art. 43), and by-elections (Sec. 43 LWG LSA). This stage is finished. | The elections of the Ministerpräsident of 16 September 2021 and of 8 December 2026 come out as recorded, ballot by ballot, and each trace leads back to the election that formed the Landtag. In the 8th Landtag all eight successors are the ones the Landeswahlleiterin named, its Fraktionen have the published sizes at the beginning and the end, and a vote by name of May 2026 leads back over all of them to the election of 2021. |
-| 5. A second system | One law of another country in `systems/`. | The change touches nothing below `systems/`. |
+| 5. A second system (built 2026-12-30) | The House of Commons of the United Kingdom under the Representation of the People Act 1983: every seat is the seat of a constituency, and nothing is divided among parties. One general change went before it: a chamber can be formed from the seats of units alone ([chamber](concepts/chamber.md)). | Five general elections, 2010 to 2024, come out as published, constituency by constituency (`tests/golden/uk`). The change that adds the country touches only `systems/uk/`, data, docs and tests. |
 | 6. Drawing and site (drawings built 2026-12-30) | Drawings from a trace, the site rebuilt on them. Open: the site. | The law page of the site shows the same steps as the trace. |
 | 7. The small formulas (built 2026-12-30) | Four more quotas, the quota method, a minimum and a bonus, the contested garment rule, checks of a division, the Banzhaf index, the scores of party systems, diversity, the weight of a vote, a pie and bars of disproportionality. | apportionment, powerindex, electoral and poli-sci-kit are replaced: `tests/tools/test_tools.py` meets their numbers on the same input and names each difference. electoral is written in R and was not run; its published examples are worked out by hand. |
 | 8. Seats in two directions (planned) | Biproportional apportionment by alternating scaling, the simpler methods voting compares it with, the entropy of a result, votes drawn at random around a real election, and the laws of Iceland and Norway. | An election of each country comes out as published, seat for seat, and a test meets the numbers of voting. |
@@ -161,17 +161,19 @@ Each stage works on its own and ends with something that can be run.
 | 10. In the browser (planned) | A page of the site on which votes and a law are set up, methods compared and the result saved as a table. The engine itself runs in the page. | voting is replaced: what its web interface does can be done on the page, and the page shows the numbers of the engine. |
 
 Stages 7 to 9 can be built in any order, and votelib is replaced in full when all three are
-done. Stage 10 needs stages 6 and 8. If the law of Iceland or Norway comes first, it is also the second system of
-stage 5.
+done. Stage 10 needs stages 6 and 8.
 
 The riskiest part is the general model of facts in stage 1, because every later stage
-stands on it. Stage 5 is the proof that it is general.
+stands on it. Stage 5 was the test of it. The facts held: a law without lists and without a
+division of seats is four of the existing steps. One step had assumed that every chamber has
+seats from lists, which is the general change named in the table.
 
 ## 7. Where it stands and what comes next
 
-As of 2026-12-30, stages 1 to 4 and 7 are finished, and of stage 6 the drawings of a chamber and of a law.
-The archive has 21 elections: ten of the Abgeordnetenhaus von Berlin, nine of the Landtag of
-Mecklenburg-Vorpommern and two of the Landtag of Sachsen-Anhalt. All ten of Berlin can be run.
+As of 2026-12-30, stages 1 to 5 and 7 are finished, and of stage 6 the drawings of a chamber and of a law.
+The archive has 26 elections: ten of the Abgeordnetenhaus von Berlin, nine of the Landtag of
+Mecklenburg-Vorpommern, two of the Landtag of Sachsen-Anhalt and five of the House of Commons.
+All ten of Berlin and all five of the House of Commons can be run.
 The texts of its law before 2006 were found in part only, which its pages say row by row.
 
 The website still shows the first engine. Its `build.py`
@@ -187,7 +189,7 @@ Order. 6a and 6b are done, and 6c has begun:
 | 6b. A plan for the site (agreed 2026-12-30, `PLAN.md` in `wahlwerk-site`) | One page on who reads it, which pages it has, and what each one shows. | The maintainer has agreed to it. |
 | 6c. The site on the trace (all sixteen elections built 2026-12-30) | One election from the votes to the chamber, step by step, then all elections, the laws, the concepts with a demo each, and the formulas. | The site builds from this engine, and nothing in it imports the first one. |
 | 10a. Change a law (built 2026-12-30) | A page on which a real election runs again with its law changed: a number, a step or a phase switched off, moved or added. The result stands beside the one as it was. | The page gives the seats that the same change gives in Python. |
-| 5 and 8. A second country | The law of Norway or Iceland, and seats in two directions. | As in the table above. |
+| 8. Seats in two directions | The laws of Norway and Iceland. | As in the table above. |
 
 Stage 9 can be done at any time in between.
 

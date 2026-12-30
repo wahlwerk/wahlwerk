@@ -30,6 +30,8 @@ version and the provision, which a bibliography cannot hold.
 - **A citation is a law id and a provision.** In text and in code it is written in the
   form of its own system, in English prose: `Sec. 35 (8) LWG LSA`, `Art. 63 (2) GG`,
   `Sec. 32 S. 2 LWG LSA` for a sentence. German text uses `§ 35 Abs. 8 LWG LSA`.
+  A British statute is cited by section, or by schedule and rule: `s. 1 (1) PCA 1986`,
+  `Sch. 1 r. 49 RPA 1983`.
 - **A law that is cited but not built** has a row in the table of cited laws in
   `docs/laws/README.md`, with its short name, its version and its URL.
 - **A court decision** is written by hand where it is used: court, date, file number

@@ -4,7 +4,8 @@ wahlwerk models electoral and parliamentary systems as rules-as-code. A law is w
 as a protocol of steps, a run of that protocol keeps every state it passes through, and
 a changed law can be replayed against the same votes.
 
-Germany is the first system. Nothing in the core knows it.
+Germany is the first system and the United Kingdom the second. Nothing in the core knows
+either.
 
 ## What it is built for
 
