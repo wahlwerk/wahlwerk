@@ -107,7 +107,8 @@ def compute_banzhaf(
 
     A party is decisive in a coalition that wins with it and loses without it. These cases
     are counted for every party and divided by the count of all parties together, so the
-    index adds up to 1. The parameters are those of :func:`compute_shapley_shubik`.
+    index adds up to 1 (Banzhaf.WeightedVotingDoesnt.1964). The parameters are those of
+    :func:`compute_shapley_shubik`.
 
     >>> compute_banzhaf({"a": 4, "b": 3, "c": 2, "d": 1}, needed=6)
     {'a': Fraction(5, 12), 'b': Fraction(1, 4), 'c': Fraction(1, 4), 'd': Fraction(1, 12)}

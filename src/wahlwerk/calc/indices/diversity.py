@@ -40,7 +40,8 @@ def compute_entropy(counts: Counts) -> float:
 def compute_renyi(counts: Counts, order: Number) -> float:
     """Rényi: the entropy with an order, the logarithm of the effective number.
 
-    At order 1 it is :func:`compute_entropy`.
+    At order 1 it is :func:`compute_entropy`. Renyi.MeasuresEntropyInformation.1961 takes the
+    logarithm to base 2, here it is the natural one.
 
     >>> round(compute_renyi({"a": 50, "b": 30, "c": 20}, 2), 6)
     0.967584

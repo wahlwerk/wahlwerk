@@ -61,3 +61,26 @@ def test_only_golosov_reaches_zero_for_a_party_of_one_unit(units: int) -> None:
     shares = [40] + [0] * (units - 1)
     assert calc.compute_nationalization_golosov(shares) == 0
     assert calc.compute_nationalization(shares) == Fraction(1, units)
+
+
+@pytest.mark.parametrize(
+    ("votes", "needed", "decisive"),
+    [
+        ([2, 1, 1], 3, [3, 1, 1]),
+        ([10, 9, 7, 3, 1, 1], 16, [16, 16, 16, 0, 0, 0]),
+        # they print 17, 15, 15, 1, 1, 1 for these two, but their own equation 18 gives:
+        ([10, 9, 7, 3, 2, 2], 17, [18, 14, 14, 2, 2, 2]),
+        ([12, 9, 7, 3, 1, 1], 17, [18, 14, 14, 2, 2, 2]),
+    ],
+)
+def test_alturki_and_rushdi_count_decisive_coalitions(
+    votes: list[int], needed: int, decisive: list[int]
+) -> None:
+    # they count the decisive coalitions, the two functions divide this count
+    others = 2 ** (len(votes) - 1)
+    assert calc.compute_banzhaf_chance(votes, needed=needed) == [
+        Fraction(count, others) for count in decisive
+    ]
+    assert calc.compute_banzhaf(votes, needed=needed) == [
+        Fraction(count, sum(decisive)) for count in decisive
+    ]
