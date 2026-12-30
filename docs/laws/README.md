@@ -29,7 +29,7 @@ the id of the `Law` object in the code.
 | Law | Body | State |
 | --- | --- | --- |
 | [de.st.lwg.2021](de.st.lwg.2021.md) | Landtag of Sachsen-Anhalt | Built, two elections reproduced. Text read on 2026-12-30. |
-| [de.mv.lkwg.2011](de.mv.lkwg.2011.md) | Landtag of Mecklenburg-Vorpommern | Built, four elections reproduced. Sec. 57 and 58 read in the version of 2021. |
+| [de.mv.lkwg.2011](de.mv.lkwg.2011.md) | Landtag of Mecklenburg-Vorpommern | Built, four elections reproduced. Text read on 2026-12-30; the versions for 2011 and 2016 not. |
 | de.st.lwg.2016 | Landtag of Sachsen-Anhalt | Note in `.github-private/notes/laws/`, no code. |
 | de.mv.lwg.1994 | Landtag of Mecklenburg-Vorpommern | Note in `.github-private/notes/laws/`, text missing. |
 
@@ -38,6 +38,7 @@ the id of the `Law` object in the code.
 | Law id | Short name | Title | Version cited | Source |
 | --- | --- | --- | --- | --- |
 | de.bund.gg | GG | Grundgesetz für die Bundesrepublik Deutschland | the version in force on the day of what is cited | https://www.gesetze-im-internet.de/gg/ |
+| de.mv.verf.2025 | Verf. M-V | Verfassung des Landes Mecklenburg-Vorpommern | Stand: Siebte Änderung, in Kraft am 21. Februar 2025 | file recorded in wahlwerk-data, address not on record |
 | de.bund.gobt | GO-BT | Geschäftsordnung des Deutschen Bundestages | the version in force on the day of what is cited | https://www.gesetze-im-internet.de/btgo_1980/ |
 
 ## The text of a law

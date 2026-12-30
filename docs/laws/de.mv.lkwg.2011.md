@@ -7,27 +7,30 @@
 - Source: https://www.landesrecht-mv.de/bsmv/document/jlr-LKWGMVrahmen
 - In force: from 2011-01-01.
 
-Sec. 57 and 58 were read on 2026-12-30, in the version last amended on 28 January 2021
-(GVOBl. M-V S. 68), from a brochure of the Ministerium für Inneres und Europa
-(`wahlwerk-data/laws/de.mv.lkwg.2011/source.toml`). That is not the version named
-above: the text in force for 2011, 2016 and 2026 was not read, and that Sec. 57 and 58
-are the same in them is a claim of the first engine. Art. 20 (2) of the Verfassung was
-not read.
+Sec. 57 and 58 were read on 2026-12-30 in the version named above, and Art. 20 (2) of
+the Verfassung in the version in force since 21 February 2025. The files are recorded
+in `wahlwerk-data/laws/de.mv.lkwg.2011/source.toml` and
+`wahlwerk-data/laws/de.mv.verf.2025/source.toml`.
+
+Sec. 57 and 58 were also compared with the version last amended on 28 January 2021,
+which governed the election of 2021: the wording is the same. The versions in force
+for the elections of 2011 and 2016 were not read; that the two sections are unchanged
+since 2011 is a claim of the first engine.
 
 ## Provisions
 
 | Phase | Provision | What it says, in one line | Step | Text read |
 | --- | --- | --- | --- | --- |
-| frame | Art. 20 (2) Verf. M-V | The Landtag has at least 71 seats. | `SetChamberSize(seats=71)` | not read |
-| count | Sec. 57 | The Erststimmen are counted per Wahlkreis and option. | `SumVotes` | 2026-12-30, version of 2021 |
-| count | Sec. 58 (2) S. 1 | The Zweitstimmen are counted in the Land per party. | `SumVotes` | 2026-12-30, version of 2021 |
-| qualify | Sec. 57 | The candidate with the most Erststimmen wins the Wahlkreis. | `ElectOnePerUnit` | 2026-12-30, version of 2021 |
-| qualify | Sec. 58 (1) | Only parties with 5 % of the Zweitstimmen take part. | `ApplyThreshold` | 2026-12-30, version of 2021 |
-| allocate | Sec. 58 (2) S. 3 | Seats won outside the division are taken off the 71. | `SetSeatsToApportion` | 2026-12-30, version of 2021 |
-| allocate | Sec. 58 (3), (4) | Seats go by Hare/Niemeyer, with a majority clause. | `ApportionSeats(compute_majority_first)` | 2026-12-30, version of 2021 |
-| allocate | Sec. 58 (5) | Wahlkreis seats are deducted from a party's seats. | `DeductUnitSeats` | 2026-12-30, version of 2021 |
-| allocate | Sec. 58 (6) | Überhang raises the chamber seat by seat, with at most twice as many Ausgleichsmandate, and to an odd size. | `RaiseUntilBalanced(limit=2, has_odd_size=True)` | 2026-12-30, version of 2021 |
-| form | Sec. 57, 58 | No provision of its own: the results of the above are put together. | `FormChamber` | 2026-12-30, version of 2021 |
+| frame | Art. 20 (2) Verf. M-V | The Landtag has at least 71 seats. | `SetChamberSize(seats=71)` | 2026-12-30 |
+| count | Sec. 57 | The Erststimmen are counted per Wahlkreis and option. | `SumVotes` | 2026-12-30 |
+| count | Sec. 58 (2) S. 1 | The Zweitstimmen are counted in the Land per party. | `SumVotes` | 2026-12-30 |
+| qualify | Sec. 57 | The candidate with the most Erststimmen wins the Wahlkreis. | `ElectOnePerUnit` | 2026-12-30 |
+| qualify | Sec. 58 (1) | Only parties with 5 % of the Zweitstimmen take part. | `ApplyThreshold` | 2026-12-30 |
+| allocate | Sec. 58 (2) S. 3 | Seats won outside the division are taken off the 71. | `SetSeatsToApportion` | 2026-12-30 |
+| allocate | Sec. 58 (3), (4) | Seats go by Hare/Niemeyer, with a majority clause. | `ApportionSeats(compute_majority_first)` | 2026-12-30 |
+| allocate | Sec. 58 (5) | Wahlkreis seats are deducted from a party's seats. | `DeductUnitSeats` | 2026-12-30 |
+| allocate | Sec. 58 (6) | Überhang raises the chamber seat by seat, with at most twice as many Ausgleichsmandate, and to an odd size. | `RaiseUntilBalanced(limit=2, has_odd_size=True)` | 2026-12-30 |
+| form | Sec. 57, 58 | No provision of its own: the results of the above are put together. | `FormChamber` | 2026-12-30 |
 
 ## Readings
 

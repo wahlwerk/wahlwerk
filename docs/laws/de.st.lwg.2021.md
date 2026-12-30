@@ -9,6 +9,11 @@
 The provisions below were read on 2026-12-30 in the version named above, from the file
 kept in `wahlwerk-data/laws/de.st.lwg.2021/as_found/2021_Wahlgesetz_LWG.pdf`.
 
+They were also compared with the version last amended on 7 February 2025 (GVBl. LSA
+S. 316), which governed the election of 2026: Sec. 1 (1), 31 to 33 and 35 (1) to (8a)
+have the same wording, apart from two spellings ("im Lande" and "im Land", "nach
+Absätzen" and "nach den Absätzen").
+
 ## Provisions
 
 | Phase | Provision | What it says, in one line | Step | Text read |
