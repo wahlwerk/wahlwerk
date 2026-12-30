@@ -25,6 +25,9 @@ from wahlwerk.io.terms import (
     read_term,
     write_term,
 )
+from wahlwerk.io.winners import (
+    read_winners,
+)
 
 __all__ = [
     "Bundle",
@@ -34,6 +37,7 @@ __all__ = [
     "read_bundle",
     "read_division",
     "read_term",
+    "read_winners",
     "write_bundle",
     "write_division",
     "write_term",

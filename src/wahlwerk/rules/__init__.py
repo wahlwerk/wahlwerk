@@ -68,6 +68,7 @@ from wahlwerk.rules.election import (
     get_cast_fact,
     get_cast_per_unit_fact,
     get_election_inputs,
+    leave_out_section,
 )
 from wahlwerk.rules.membership import (
     BY_ELECTION,
@@ -177,4 +178,5 @@ __all__ = [
     "get_cast_per_unit_fact",
     "get_counts_fact",
     "get_election_inputs",
+    "leave_out_section",
 ]

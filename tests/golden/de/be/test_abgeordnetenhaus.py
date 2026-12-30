@@ -7,7 +7,7 @@ the seats of each Bezirk. They are typed in here in the order of the Bezirke: 1 
 23 (Hellersdorf) until 1999, 1 (Mitte) to 12 (Reinickendorf) since 2001.
 
 Two elections need a word. The file of 1990 has no Erststimmen, so the winners of the
-Wahlkreise are typed in from the report, and the two steps that would find them are left
+Wahlkreise are read from its winners.csv, and the two steps that would find them are left
 out. In 2001 the seats of the CDU per Bezirk are those the Verfassungsgerichtshof set in 2003,
 not those of the report.
 """
@@ -21,12 +21,12 @@ from typing import cast
 
 import pytest
 
-from wahlwerk.engine import Phase, run_protocol
+from wahlwerk.engine import run_protocol
 from wahlwerk.facts import Fact
-from wahlwerk.io import get_folder, read_bundle
+from wahlwerk.io import get_folder, read_bundle, read_winners
 from wahlwerk.law import Law
-from wahlwerk.model import Chamber, UnitResult
-from wahlwerk.rules import ELECTION, MANDATES_UNIT, get_election_inputs
+from wahlwerk.model import Chamber
+from wahlwerk.rules import ELECTION, MANDATES_UNIT, get_election_inputs, leave_out_section
 from wahlwerk.systems.de import LAWS
 from wahlwerk.trace import Trace
 
@@ -48,14 +48,6 @@ class Published:
     final: Lists  # all seats per Bezirk, Tab. 4.3, 4.6 and 4.7
     number_units: int = 78  # Wahlkreise
 
-
-# Tab. 3.5.1 of the report on 1990: the Wahlkreise each party won, per Bezirk. The PDS had one
-# Landesliste, so it has no row there. Its twelve are the Wahlkreise that are left.
-WON_1990: Lists = {
-    "cdu": (0, 2, 5, 0, 0, 3, 5, 8, 5, 4, 5, 7, 7, 10, 0, 0, 0, 0, 0, 9, 1, 0, 0),
-    "spd": (1, 0, 0, 6, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 2, 4, 0, 2, 3, 3),
-    "pds": (2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 4, 2, 1),
-}
 
 PUBLISHED = {
     # Tab. 3.5.1 and 3.5.2
@@ -235,28 +227,14 @@ def trace(day: date) -> Trace:
     law = LAWS.get_in_force(BODY, day, matter=ELECTION)
     assert law.id == PUBLISHED[day].law
     given = get_election_inputs(read_bundle(path), law.inputs)
-    return run_with_winners(law, given, WON_1990) if day.year == 1990 else law.run(given)
+    return run_with_winners(law, given, path) if day.year == 1990 else law.run(given)
 
 
-def run_with_winners(law: Law, given: dict[Fact, object], won: Lists) -> Trace:
-    """Run a law with the winners of the Wahlkreise as typed in, not from Erststimmen.
-
-    Within a Bezirk the winners stand in the order of the parties. Which Wahlkreis it was
-    changes nothing in the seats.
-    """
-    winners = []
-    for number in range(1, 24):
-        units = [party for party, wins in won.items() for _ in range(wins[number - 1])]
-        winners += [
-            UnitResult(f"de.be.bez.{number:02d}.wk.{place:03d}", party, party, 1)
-            for place, party in enumerate(units, start=1)
-        ]
-    protocol = []
-    for phase in law.protocol:
-        assert isinstance(phase, Phase)
-        steps = tuple(s for s in phase.steps if getattr(s, "section", None) != "erststimme")
-        protocol.append(Phase(phase.name, steps))
-    return run_protocol(protocol, {**given, MANDATES_UNIT: tuple(winners)})
+def run_with_winners(law: Law, given: dict[Fact, object], path: Path) -> Trace:
+    """Run a law with the winners of the Wahlkreise on record, not found from Erststimmen."""
+    winners = read_winners(path, read_bundle(path).hierarchies["electoral"], level="wahlkreis")
+    protocol = leave_out_section(law.protocol, "erststimme")
+    return run_protocol(protocol, {**given, MANDATES_UNIT: winners})
 
 
 def get_values(trace: Trace, fact: str) -> list[dict[str, int]]:

@@ -10,6 +10,7 @@ elections/<country>/<land>/<body>/<day>/
   tally.csv
   options.csv
   units/<hierarchy>.csv
+  winners.csv        optional
   official/          optional
   as_found/          optional
 ```
@@ -91,6 +92,13 @@ Columns `unit,level,parent`, one row per unit. `parent` is the unit it lies in a
 empty at the top. Every hierarchy holds every counted unit, so a count can be summed
 up along each of them. Unit ids are plain keys: where a unit lies is said by the
 hierarchy, not by its id.
+
+## winners.csv
+
+Only where the votes for persons were not published. Columns `within,party,count,source`: in the
+unit `within`, the party won `count` of the units that lie in it. `wahlwerk.io.read_winners` reads
+it and refuses it if the units won are not as many as there are. A run that starts from it leaves
+out the steps that would have found the winners (`wahlwerk.rules.leave_out_section`).
 
 ## official and as_found
 

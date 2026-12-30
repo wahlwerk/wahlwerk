@@ -14,8 +14,12 @@ __all__ = ["PARTY_COLORS"]
 PARTY_COLORS: Mapping[str, tuple[str, str]] = {
     "linke": ("#b3276d", "#dc5a98"),
     "pds": ("#b3276d", "#dc5a98"),
+    "linkspartei-pds": ("#b3276d", "#dc5a98"),
     "bsw": ("#6d2a55", "#b0619a"),
     "gruene": ("#3e8a25", "#62b046"),
+    "gruene-al": ("#3e8a25", "#62b046"),
+    "buendnis-90-gruene": ("#8fb83a", "#a9d15a"),
+    "piraten": ("#c65a00", "#f0883e"),
     "spd": ("#d0141e", "#ec4a4f"),
     "ssw": ("#003c8f", "#4f7fcf"),
     "fdp": ("#d9a800", "#f0c93a"),

@@ -58,6 +58,7 @@ from wahlwerk.rules.election.form import (
 from wahlwerk.rules.election.frame import (
     SetChamberSize,
 )
+from wahlwerk.rules.election.given import leave_out_section
 from wahlwerk.rules.election.lists import (
     ApportionToLists,
     DeductUnitSeatsPerList,
@@ -111,4 +112,5 @@ __all__ = [
     "get_cast_fact",
     "get_cast_per_unit_fact",
     "get_election_inputs",
+    "leave_out_section",
 ]

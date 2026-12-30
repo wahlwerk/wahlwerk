@@ -63,5 +63,5 @@ the east (Sec. 9 (1), Drucksache 11/1033).
 The election of 2 December 1990 comes out as published
 (`tests/golden/de/be/test_abgeordnetenhaus.py`): the seats per party, those of each party in each
 of the 23 Bezirke, the Überhangmandate and the Ausgleichsmandate. The published file of 1990 has
-no Erststimmen. The test therefore takes the winners of the Wahlkreise from the report, and
-leaves out the two steps that would find them.
+no Erststimmen. The winners of the Wahlkreise stand in `winners.csv` of the bundle, typed in
+from the report, and the two steps that would find them are left out.
