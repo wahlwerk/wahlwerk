@@ -184,11 +184,11 @@ Order. 6a and 6b are done, and 6c has begun:
 
 | Step | What it gives | Done when |
 | --- | --- | --- |
-| 6b. Seating plans (built 2026-12-30) | A chamber can be drawn as a semicircle, a horseshoe, a circle, opposing benches or a classroom, and in a plan of one's own. Later: subtypes, and blocks of seats given to parties by rules. | Every plan holds every number of seats, with no seat on another. |
+| 6d. Seating plans (built 2026-12-30) | A chamber can be drawn as a semicircle, a horseshoe, a circle, opposing benches or a classroom, and in a plan of one's own. Later: subtypes, and blocks of seats given to parties by rules. | Every plan holds every number of seats, with no seat on another. |
 | 6a. The drawing of a law (built 2026-12-30) | `draw_protocol` shows a protocol: its phases, its steps and the provision of each. | The drawing of each law on record lists the steps of its trace, in the same order. |
 | 6b. A plan for the site (agreed 2026-12-30, `PLAN.md` in `wahlwerk-site`) | One page on who reads it, which pages it has, and what each one shows. | The maintainer has agreed to it. |
 | 6c. The site on the trace (all sixteen elections built 2026-12-30) | One election from the votes to the chamber, step by step, then all elections, the laws, the concepts with a demo each, and the formulas. | The site builds from this engine, and nothing in it imports the first one. |
-| 10a. Change a law (built 2026-12-30) | A page on which a real election runs again with its law changed: a number, a step or a phase switched off, moved or added. The result stands beside the one as it was. | The page gives the seats that the same change gives in Python. |
+| 10a. Change a law (built 2026-12-30) | A page on which a real election runs again with its law changed: a number, a step or a phase switched off, moved or added. The result stands beside the published one. Several laws can be run on the same votes, and one law on several elections. | The page gives the seats that the same change gives in Python. |
 | 8. Seats in two directions | The laws of Norway and Iceland. | As in the table above. |
 
 Stage 9 can be done at any time in between.
