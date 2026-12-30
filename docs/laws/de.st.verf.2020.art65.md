@@ -31,8 +31,9 @@ versions on the same day and is the same in both.
 ## Readings
 
 - "Mehrheit der Mitglieder des Landtages" is read as more than half of the seats of the
-  chamber the election formed. A seat that is vacant on the day of the vote is not
-  taken off, since the engine has no events between election and vote yet.
+  chamber. A seat that is vacant on the day of the vote is not taken off. The Verfassung
+  does not say so; Sec. 75 (1) GO.LT (version of 6 October 2026, Drs. 9/48, read
+  2026-12-30) speaks of the "gesetzliche Zahl der Mitglieder", which the reading follows.
 - "Mehrheit der abgegebenen Stimmen" is read as more than half of the votes cast, not
   as the most votes. Art. 65 (2) S. 5 asks for "die Mehrheit", and with several
   candidates a third ballot can end without a result. The text names no fourth ballot,

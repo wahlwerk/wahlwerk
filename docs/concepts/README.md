@@ -51,4 +51,5 @@ chamber -> caucuses -> motion -> division -> decision -> event
 | division | The votes of the mandates on one question. | [division.md](division.md) |
 | quorum | How many members have to be there to decide. | [quorum.md](quorum.md) |
 | decision | The outcome of a ballot under the majority the law asks for. | [decision.md](decision.md) |
-| event and timeline | What changes a body between two states: election, succession, dissolution. | with stage 4 |
+| event | A member leaves the chamber, another follows. | [event.md](event.md) |
+| timeline | The chamber of a body from day to day. | [timeline.md](timeline.md) |

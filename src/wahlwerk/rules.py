@@ -23,12 +23,17 @@ A vote in a chamber has one phase:
 ``ballot``
     Counting the votes of a ballot and deciding by the majority the law asks for,
     ballot after ballot.
+
+A change of the members between two elections has one phase:
+
+``succession``
+    A member leaves, the seat becomes vacant, and the next person of the list takes it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import ClassVar, cast
 
@@ -43,10 +48,13 @@ from wahlwerk.model import (
     Chamber,
     Counts,
     Decision,
+    Departure,
     Division,
     Hierarchy,
     Mandate,
     Quorum,
+    ReserveList,
+    Succession,
     Tally,
     UnitResult,
 )
@@ -58,8 +66,12 @@ __all__ = [
     "DECISION_END_OF_TERM",
     "DIVISION",
     "DIVISION_END_OF_TERM",
+    "EVENT",
     "NUMBER_BALLOT",
     "QUORUM",
+    "RESERVES",
+    "SUCCESSION",
+    "SUCCESSION_MATTER",
     "VOTES_BALLOT",
     "VOTES_BY_CAUCUS",
     "CheckQuorum",
@@ -84,6 +96,7 @@ __all__ = [
     "ApportionSeats",
     "DeductUnitSeats",
     "ElectOnePerUnit",
+    "FillFromReserve",
     "FormChamber",
     "RaiseByOverhang",
     "RaiseChamberSize",
@@ -92,6 +105,7 @@ __all__ = [
     "SetChamberSize",
     "SetSeatsToApportion",
     "SumVotes",
+    "VacateSeat",
     "get_counts_fact",
     "get_election_inputs",
 ]
@@ -136,6 +150,11 @@ DIVISION_END_OF_TERM = Fact(
 DECISION_END_OF_TERM = Fact(
     "decision_end_of_term", Decision, "Whether the chamber ended its term early."
 )
+EVENT = Fact("event", Departure, "What changes the chamber on a day: a member leaves.")
+RESERVES = Fact("reserves", dict, "Per party, the persons of its list who can still follow.")
+SUCCESSION = Fact("succession", Succession, "Who took the vacant seat, and who was passed over.")
+SUCCESSION_MATTER = "succession"
+"""The matter of every law that says who follows a member who leaves."""
 VOTES_BY_CAUCUS = Fact(
     "votes_by_caucus", dict, "Per caucus, the votes per option in the ballot counted."
 )
@@ -699,17 +718,17 @@ def _count_ballot(name: str, division: Division, number: int, chamber: Chamber) 
     """The votes of ballot ``number``, refused if the chamber cannot have cast them."""
     votes = dict(division.ballots[number - 1])
     if division.choices:
-        seats = {mandate.id for mandate in chamber.mandates}
+        seats = {mandate.id for mandate in chamber.mandates} - chamber.vacant
         strangers = sorted(set(division.choices[number - 1]) - seats)
         if strangers:
             raise StepError(
                 f"{name}: ballot {number} records the choice of {strangers[:3]}, "
-                "which are not mandates of the chamber"
+                "which are not mandates of the chamber or are vacant"
             )
-    if _total(votes) > chamber.size:
+    if _total(votes) > chamber.number_seated:
         raise StepError(
             f"{name}: ballot {number} records {_total(votes)} votes, "
-            f"the chamber has {chamber.size} members"
+            f"the chamber has {chamber.number_seated} members"
         )
     return votes
 
@@ -859,15 +878,15 @@ class CheckQuorum(Step):
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         division = cast(Division, facts["division"])
         number = cast(int, facts["number_ballot"])
-        size = cast(Chamber, facts["chamber"]).size
+        chamber = cast(Chamber, facts["chamber"])
         votes = _total(cast(dict[str, int], facts["votes_ballot"]))
-        needed = calc.compute_majority_needed(size, self.share)
+        needed = calc.compute_majority_needed(chamber.size, self.share)
         if division.present:
             present = division.present[number - 1]
-            if present > size:
+            if present > chamber.number_seated:
                 raise StepError(
                     f"{self.name}: ballot {number} records {present} members present, "
-                    f"the chamber has {size}"
+                    f"the chamber has {chamber.number_seated}"
                 )
             return {"quorum": Quorum(present >= needed, needed, present, "count")}
         if votes >= needed:
@@ -889,7 +908,8 @@ class DecideByMajority(Step):
     Parameters
     ----------
     of : str
-        What the majority is taken of: ``members`` for the members of the chamber,
+        What the majority is taken of: ``members`` for the seats of the chamber, vacant
+        ones included,
         ``votes_cast`` for everything cast in the ballot, abstentions included,
         ``votes_without_abstentions`` where the law counts an abstention as no vote.
     share : Fraction
@@ -1073,3 +1093,126 @@ class RepeatBallots(Loop):
                 f"{self.name}: ballot {last + 1} is on record, and this rule covers "
                 f"{self.number_ballots} ballots, up to ballot {last}"
             )
+
+
+# ----------------------------------------------------------------------
+# succession: a member leaves, a successor follows
+# ----------------------------------------------------------------------
+@dataclass(frozen=True, kw_only=True)
+class VacateSeat(Step):
+    """Take the member who leaves out of the chamber; the seat becomes vacant.
+
+    Parameters
+    ----------
+    reasons : tuple of str
+        The reasons for leaving that this rule covers.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If the member leaves for a reason the rule does not cover.
+    InputError
+        If the chamber has no such mandate or it is vacant already.
+    """
+
+    reasons: tuple[str, ...]
+    phases: ClassVar[frozenset[str] | None] = frozenset({"succession"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (CHAMBER, EVENT)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (CHAMBER,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        departure = cast(Departure, facts["event"])
+        if departure.reason not in self.reasons:
+            raise StepError(
+                f"{self.name}: mandate {departure.mandate!r} is left because of "
+                f"{departure.reason!r}; this rule covers {list(self.reasons)}"
+            )
+        return {"chamber": cast(Chamber, facts["chamber"]).with_vacancy(departure.mandate)}
+
+
+@dataclass(frozen=True, kw_only=True)
+class FillFromReserve(Step):
+    """Give the vacant seat to the next person on the list of its party.
+
+    Passed over is who can no longer follow, who already sits in the chamber, and who
+    has left the party since the day the law names. Whoever is passed over is off the
+    list for good, and so is the successor. If nobody is left, the seat stays vacant.
+
+    A seat of no party has no list. The step is then skipped and the seat stays vacant.
+
+    Parameters
+    ----------
+    left_party_since : str
+        From which day on leaving the party counts: after the ``election`` or after the
+        ``nomination`` of the candidates.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If no list of the party is on record. A list that is used up is recorded as an
+        empty one.
+    """
+
+    left_party_since: str
+    phases: ClassVar[frozenset[str] | None] = frozenset({"succession"})
+
+    def __post_init__(self) -> None:
+        if self.left_party_since not in ("election", "nomination"):
+            raise StepError(
+                "leaving the party counts since the 'election' or the 'nomination', "
+                f"not since {self.left_party_since!r}"
+            )
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (CHAMBER, EVENT, RESERVES)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (CHAMBER, RESERVES, SUCCESSION)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object] | Skipped:
+        chamber = cast(Chamber, facts["chamber"])
+        lists = cast(dict[str, ReserveList], facts["reserves"])
+        mandate = chamber.get_mandate(cast(Departure, facts["event"]).mandate)
+        if mandate.party is None:
+            return Skipped("the seat belongs to no party, so no list fills it")
+        if mandate.party not in lists:
+            raise StepError(
+                f"{self.name}: no list of {mandate.party!r} is on record; "
+                f"on record are {sorted(lists)}"
+            )
+        reserve_list = lists[mandate.party]
+        if self.left_party_since == "election":
+            since = reserve_list.day_election
+        else:
+            since = reserve_list.day_nomination
+        seated = {m.holder for m in chamber.mandates if m.holder}
+        passed_over: dict[str, str] = {}
+        successor: str | None = None
+        for reserve in reserve_list.reserves:
+            if reserve.out_because is not None:
+                passed_over[reserve.name] = reserve.out_because
+            elif reserve.name in seated:
+                passed_over[reserve.name] = "already sits in the chamber"
+            elif reserve.left_party_on is not None and reserve.left_party_on > since:
+                passed_over[reserve.name] = f"left the party on {reserve.left_party_on}"
+            else:
+                successor = reserve.name
+                break
+        # the successor and everyone before him or her are off the list
+        used = len(passed_over) + (successor is not None)
+        left = replace(reserve_list, reserves=reserve_list.reserves[used:])
+        if successor is not None:
+            chamber = chamber.with_successor(mandate.id, successor)
+        return {
+            "chamber": chamber,
+            "reserves": {**lists, mandate.party: left},
+            "succession": Succession(mandate.id, successor, passed_over),
+        }

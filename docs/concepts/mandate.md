@@ -8,6 +8,8 @@ A mandate is one seat and how it was won: in a unit, or from a list.
 - A holder holds one mandate. A placeholder such as `cdu01` stands for a member whose
   name is not on record and says nothing about a person.
 - A mandate won in a unit names that unit.
+- A mandate without a holder is either vacant, which the chamber says, or its holder is
+  not on record.
 
 ## In the code
 

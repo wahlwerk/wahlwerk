@@ -1,0 +1,28 @@
+# Event
+
+An event changes who sits in a chamber between two elections: a member leaves, and
+another person may follow. A law says who.
+
+## Rules that always hold
+
+- An event has a day, and it counts from that day on.
+- A seat whose member has left is vacant. It stays a seat of the chamber, so a majority
+  of the members is still taken of it, but nobody votes for it.
+- Whoever follows does so in the order of the list. Everyone passed over is on record
+  with the reason, and is off the list like the successor.
+- A list that is used up is not the same as a list that is not on record. The first
+  leaves the seat vacant, the second stops the run.
+- A successor is in no caucus until one is recorded.
+
+## In the code
+
+`wahlwerk.model.Departure`, `Reserve`, `ReserveList` and `Succession`; the steps
+`VacateSeat` and `FillFromReserve` in `wahlwerk.rules`, in the phase `succession`. A
+law for it is found under the matter `succession`. The chamber of a day comes from the
+[timeline](timeline.md). The tests are in `tests/test_timeline.py`.
+
+## In Germany
+
+A person who follows is a *Nachrücker*, in the electoral law of Sachsen-Anhalt an
+*Ersatzperson* (Sec. 40 LWG LSA, read 2026-12-30). A member who gives up the seat
+declares a *Mandatsverzicht*.

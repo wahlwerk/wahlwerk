@@ -51,8 +51,9 @@ Where the text leaves room, this is how the code reads it.
   are not counted. The tally cannot express this yet.
 - Sec. 33 (2) and Sec. 35 (5) S. 5: a tie is decided by lot. The run stops on a tie;
   recorded lots are not read yet.
-- Sec. 35 (7) S. 3, 4 and (9): which persons of a list are elected and who follows.
-  This needs the nominations.
+- Sec. 35 (7) S. 3, 4 and (9): which persons of a list are elected and who is next.
+  This needs the nominations. Who follows a member who leaves is a law of its own,
+  [de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md).
 
 ## Elections it is tested against
 

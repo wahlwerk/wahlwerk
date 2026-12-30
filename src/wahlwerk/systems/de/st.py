@@ -2,24 +2,33 @@
 
 The page of this law, provision by provision, is ``docs/laws/de.st.lwg.2021.md``.
 
+Two rules of it are built: the election (Sec. 31 to 35), and who follows a member who
+leaves (Sec. 40), of which two versions differ in one setting.
+
 Not modelled: Sec. 32 S. 2 (the Zweitstimmen of voters whose Erststimme elected an
 Einzelbewerber are not counted), which the tally cannot express.
 """
 
 from __future__ import annotations
 
+from datetime import date
 from fractions import Fraction
 
 from wahlwerk import calc
 from wahlwerk.engine import Phase, Step
 from wahlwerk.law import Law
 from wahlwerk.rules import (
+    CHAMBER,
     ELECTION,
     ELECTION_INPUTS,
+    EVENT,
+    RESERVES,
+    SUCCESSION_MATTER,
     ApplyThreshold,
     ApportionSeats,
     DeductUnitSeats,
     ElectOnePerUnit,
+    FillFromReserve,
     FormChamber,
     RaiseByOverhang,
     RaiseChamberSize,
@@ -27,9 +36,10 @@ from wahlwerk.rules import (
     SetChamberSize,
     SetSeatsToApportion,
     SumVotes,
+    VacateSeat,
 )
 
-__all__ = ["LWG_2021"]
+__all__ = ["LWG_2021", "LWG_2021_SEC_40", "LWG_2025_SEC_40"]
 
 FIVE_PERCENT = Fraction(5, 100)
 
@@ -50,19 +60,22 @@ CAUCUS = SetCaucusSizeFromAllVotes(
     share=FIVE_PERCENT, section="zweitstimme", level="land", provision="Sec. 35 (8a)"
 )
 
+VERSION_2021 = (
+    "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "
+    "zuletzt geändert durch Artikel 2 des Gesetzes vom 19. März 2021 (GVBl. LSA S. 98)"
+)
+SOURCE_2021 = (
+    "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
+    "Gesetze_8.WP/2021_Wahlgesetz_LWG.pdf"
+)
+
 LWG_2021 = Law(
     id="de.st.lwg.2021",
     title="Wahlgesetz des Landes Sachsen-Anhalt (LWG)",
     matter=ELECTION,
     body="de.st.landtag",
-    version=(
-        "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "
-        "zuletzt geändert durch Artikel 2 des Gesetzes vom 19. März 2021 (GVBl. LSA S. 98)"
-    ),
-    source=(
-        "https://www.landtag.sachsen-anhalt.de/fileadmin/Downloads/Rechtsgrundlagen/"
-        "Gesetze_8.WP/2021_Wahlgesetz_LWG.pdf"
-    ),
+    version=VERSION_2021,
+    source=SOURCE_2021,
     # The day it first applied is not on record, so in_force_from stays open.
     inputs=ELECTION_INPUTS,
     protocol=(
@@ -106,3 +119,58 @@ LWG_2021 = Law(
     ),
 )
 """The LWG as it governed the Landtag elections of 2021 and 2026."""
+
+# Sec. 40 (1): a member dies or leaves under the law. Of Sec. 7 (1), the cases that a
+# successor from the list follows without more.
+VACATE = VacateSeat(
+    reasons=("death", "resignation", "loss-of-eligibility", "loss-of-capacity-for-office"),
+    provision="Sec. 40 (1), (2); Sec. 7 (1) Nr. 2, 4, 5",
+)
+
+LWG_2021_SEC_40 = Law(
+    id="de.st.lwg.2021.sec40",
+    title="Wahlgesetz des Landes Sachsen-Anhalt (LWG), Sec. 40: Übergang des Sitzes",
+    matter=SUCCESSION_MATTER,
+    body="de.st.landtag",
+    version=VERSION_2021,
+    source=SOURCE_2021,
+    in_force_until=date(2025, 2, 20),
+    inputs=(CHAMBER, EVENT, RESERVES),
+    protocol=(
+        Phase(
+            "succession",
+            (
+                VACATE,
+                FillFromReserve(
+                    left_party_since="election", provision="Sec. 40 (1) to (4); Sec. 47 (1), (4)"
+                ),
+            ),
+        ),
+    ),
+)
+"""Sec. 40 LWG until 20 February 2025: leaving the party counts after the election."""
+
+LWG_2025_SEC_40 = Law(
+    id="de.st.lwg.2025.sec40",
+    title="Wahlgesetz des Landes Sachsen-Anhalt (LWG), Sec. 40: Übergang des Sitzes",
+    matter=SUCCESSION_MATTER,
+    body="de.st.landtag",
+    version=(
+        "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "
+        "zuletzt geändert durch Gesetz vom 7. Februar 2025 (GVBl. LSA S. 316)"
+    ),
+    in_force_from=date(2025, 2, 21),
+    inputs=(CHAMBER, EVENT, RESERVES),
+    protocol=(
+        Phase(
+            "succession",
+            (
+                VACATE,
+                FillFromReserve(
+                    left_party_since="nomination", provision="Sec. 40 (1) to (4); Sec. 47 (1), (4)"
+                ),
+            ),
+        ),
+    ),
+)
+"""Sec. 40 LWG since 21 February 2025: leaving the party counts after the nomination."""

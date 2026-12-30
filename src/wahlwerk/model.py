@@ -7,7 +7,7 @@ by the data, and checked against what the data declares.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from wahlwerk.errors import InputError
@@ -19,10 +19,14 @@ __all__ = [
     "Chamber",
     "Counts",
     "Decision",
+    "Departure",
     "Division",
     "Hierarchy",
     "Mandate",
     "Quorum",
+    "Reserve",
+    "ReserveList",
+    "Succession",
     "Tally",
     "TallyRow",
     "UnitResult",
@@ -349,17 +353,22 @@ class Chamber:
         The number of seats the law gives the body at least, where it says so.
     caucuses : tuple of Caucus
         The caucuses on record. A mandate is in at most one.
+    vacant : frozenset of str
+        The ids of the mandates nobody holds at this time. They stay seats of the
+        chamber, and nobody votes for them.
 
     Raises
     ------
     InputError
         If a mandate or a holder appears twice, or a caucus is empty, named twice,
-        or holds a mandate the chamber does not have or another caucus already has.
+        or holds a mandate the chamber does not have or another caucus already has, or
+        if a vacant mandate is unknown, has a holder or is in a caucus.
     """
 
     mandates: tuple[Mandate, ...]
     size_minimum: int | None = None
     caucuses: tuple[Caucus, ...] = ()
+    vacant: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         for what, keys in (
@@ -380,14 +389,33 @@ class Chamber:
                     f"chamber or already in another caucus: {wrong[:3]}"
                 )
             taken |= caucus.mandates
+        held = {mandate.id for mandate in self.mandates if mandate.holder}
+        wrong = sorted((self.vacant - known) | (self.vacant & held) | (self.vacant & taken))
+        if wrong:
+            raise InputError(
+                f"a vacant mandate is one of the chamber, without a holder and in no caucus; "
+                f"these are not: {wrong[:3]}"
+            )
 
     @property
     def size(self) -> int:
-        """The number of seats."""
+        """The number of seats, vacant ones included."""
         return len(self.mandates)
 
+    @property
+    def number_seated(self) -> int:
+        """The number of seats somebody holds: those who can vote."""
+        return len(self.mandates) - len(self.vacant)
+
+    def get_mandate(self, mandate_id: str) -> Mandate:
+        """The mandate with this id."""
+        for mandate in self.mandates:
+            if mandate.id == mandate_id:
+                return mandate
+        raise InputError(f"the chamber has no mandate {mandate_id!r}")
+
     def get_seats_by_party(self) -> dict[str | None, int]:
-        """The seats per party; independent members are counted under ``None``."""
+        """The seats per party, vacant ones included; independent members are under ``None``."""
         seats: dict[str | None, int] = {}
         for mandate in self.mandates:
             seats[mandate.party] = seats[mandate.party] + 1 if mandate.party in seats else 1
@@ -398,20 +426,19 @@ class Chamber:
         for caucus in self.caucuses:
             if mandate_id in caucus.mandates:
                 return caucus.id
-        if mandate_id not in {mandate.id for mandate in self.mandates}:
-            raise InputError(f"the chamber has no mandate {mandate_id!r}")
+        self.get_mandate(mandate_id)  # raises if there is no such mandate
         return None
 
     def get_seats_by_caucus(self) -> dict[str | None, int]:
-        """The seats per caucus; mandates in no caucus are counted under ``None``."""
+        """The seats held per caucus; those in no caucus are counted under ``None``."""
         seats: dict[str | None, int] = {caucus.id: len(caucus.mandates) for caucus in self.caucuses}
-        outside = self.size - sum(seats.values())
+        outside = self.number_seated - sum(seats.values())
         if outside:
             seats[None] = outside
         return seats
 
     def with_placeholder_holders(self) -> Chamber:
-        """A copy in which every seat without a holder gets a placeholder.
+        """A copy in which every seat whose holder is not on record gets a placeholder.
 
         The placeholder is the party and a running number (``cdu01``, ``cdu02``),
         ``independent01`` for a seat of no party. It stands for a member whose name
@@ -420,7 +447,7 @@ class Chamber:
         count: dict[str, int] = {}
         seated = []
         for mandate in self.mandates:
-            if mandate.holder is not None:
+            if mandate.holder is not None or mandate.id in self.vacant:
                 seated.append(mandate)
                 continue
             group = mandate.party or "independent"
@@ -428,21 +455,126 @@ class Chamber:
             seated.append(
                 Mandate(mandate.id, mandate.party, mandate.won_in, f"{group}{count[group]:02d}")
             )
-        return Chamber(tuple(seated), self.size_minimum, self.caucuses)
+        return replace(self, mandates=tuple(seated))
 
     def with_caucuses_by_party(self) -> Chamber:
         """A copy in which the mandates of each party form one caucus.
 
         This is the usual case and not a rule: which members form a caucus is their
         own declaration, under the rules of procedure of the chamber. Seats of no
-        party stay outside.
+        party and vacant seats stay outside.
         """
         groups: dict[str, set[str]] = {}
         for mandate in self.mandates:
-            if mandate.party is not None:
+            if mandate.party is not None and mandate.id not in self.vacant:
                 groups.setdefault(mandate.party, set()).add(mandate.id)
         caucuses = tuple(Caucus(party, frozenset(ids)) for party, ids in groups.items())
-        return Chamber(self.mandates, self.size_minimum, caucuses)
+        return replace(self, caucuses=caucuses)
+
+    def with_vacancy(self, mandate_id: str) -> Chamber:
+        """A copy in which nobody holds this mandate. It leaves its caucus."""
+        if self.get_mandate(mandate_id).id in self.vacant:
+            raise InputError(f"mandate {mandate_id!r} is vacant already")
+        caucuses = [replace(c, mandates=c.mandates - {mandate_id}) for c in self.caucuses]
+        return replace(
+            self,
+            mandates=tuple(
+                replace(m, holder=None) if m.id == mandate_id else m for m in self.mandates
+            ),
+            caucuses=tuple(caucus for caucus in caucuses if caucus.mandates),
+            vacant=self.vacant | {mandate_id},
+        )
+
+    def with_successor(self, mandate_id: str, holder: str) -> Chamber:
+        """A copy in which ``holder`` takes this vacant mandate, in no caucus yet."""
+        if self.get_mandate(mandate_id).id not in self.vacant:
+            raise InputError(f"mandate {mandate_id!r} is not vacant")
+        return replace(
+            self,
+            mandates=tuple(
+                replace(m, holder=holder) if m.id == mandate_id else m for m in self.mandates
+            ),
+            vacant=self.vacant - {mandate_id},
+        )
+
+
+@dataclass(frozen=True)
+class Departure:
+    """A member leaves the chamber.
+
+    Parameters
+    ----------
+    day : date
+        The first day the member no longer holds the seat.
+    mandate : str
+        The id of the mandate that becomes vacant.
+    reason : str
+        Why, as a short key, e.g. ``resignation`` or ``death``. The law says which
+        reasons it covers.
+    """
+
+    day: date
+    mandate: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class Reserve:
+    """A person on a list who was not elected and can follow.
+
+    Parameters
+    ----------
+    name : str
+        The person, or a placeholder.
+    left_party_on : date or None
+        The day the person left the party of the list or was expelled, ``None`` if that
+        did not happen.
+    out_because : str or None
+        Why the person can no longer follow (declined, died), ``None`` if nothing is in
+        the way.
+    """
+
+    name: str
+    left_party_on: date | None = None
+    out_because: str | None = None
+
+
+@dataclass(frozen=True)
+class ReserveList:
+    """The persons of one party's list who can still follow, the next one first.
+
+    Parameters
+    ----------
+    day_nomination : date
+        The day the party chose the candidates of the list.
+    day_election : date
+        The day of the election.
+    reserves : tuple of Reserve
+        The persons, in the order of the list. Empty when the list is used up.
+    """
+
+    day_nomination: date
+    day_election: date
+    reserves: tuple[Reserve, ...]
+
+
+@dataclass(frozen=True)
+class Succession:
+    """Who took a vacant seat, and who was passed over.
+
+    Parameters
+    ----------
+    mandate : str
+        The id of the mandate.
+    holder : str or None
+        The person who follows, ``None`` if the list is used up and the seat stays empty.
+    passed_over : Mapping of str to str
+        Per person who stood before the successor on the list, why he or she did not follow.
+    """
+
+    mandate: str
+    holder: str | None
+    passed_over: Mapping[str, str]
 
 
 @dataclass(frozen=True)
