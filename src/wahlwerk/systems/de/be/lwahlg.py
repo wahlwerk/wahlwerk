@@ -91,13 +91,90 @@ SOURCE_2006 = (
 )
 SOURCE_2025 = "https://gesetze.berlin.de/perma?d=jlr-NNLBE000049D9"
 
-FRAME = Phase("frame", (SetChamberSize(seats=130, provision="Sec. 7 (2)"),))
+# Each phase of each version has a name, so that a protocol below is five names and two versions
+# differ where the names do.
+
+# The least number of members.
+FRAME_200 = Phase("frame", (SetChamberSize(seats=200, provision="Art. 25 (2) VvB"),))
+FRAME_150 = Phase("frame", (SetChamberSize(seats=150, provision="Art. 25 (2) VvB"),))
+FRAME_130 = Phase("frame", (SetChamberSize(seats=130, provision="Sec. 7 (2)"),))
 
 COUNT_FIRST = SumVotes(section="erststimme", level="wahlkreis", by="option", provision="Sec. 16")
 COUNT_SECOND = SumVotes(
     section="zweitstimme", level="bezirk", by="party", provision="Sec. 17 (1) S. 1"
 )
 ELECT = ElectOnePerUnit(section="erststimme", level="wahlkreis", provision="Sec. 16")
+
+# The votes, and what the 5 % are taken of: those cast in each half of the city, those cast in
+# Berlin, or the valid ones, which are counted already.
+COUNT_CAST_PER_HALF = Phase(
+    "count",
+    (
+        COUNT_FIRST,
+        COUNT_SECOND,
+        SumVotes(
+            section="zweitstimme",
+            level="stadthaelfte",
+            by="party",
+            hierarchy="stadthaelfte",
+            provision="Sec. 32a (3)",
+        ),
+        SumCastVotesPerUnit(
+            section="zweitstimme",
+            level="stadthaelfte",
+            hierarchy="stadthaelfte",
+            provision="Sec. 32a (3)",
+        ),
+    ),
+)
+COUNT_CAST = Phase(
+    "count",
+    (COUNT_FIRST, COUNT_SECOND, SumCastVotes(section="zweitstimme", provision="Sec. 18")),
+)
+COUNT_VALID = Phase("count", (COUNT_FIRST, COUNT_SECOND))
+
+# 5 % of them, or one Wahlkreis.
+QUALIFY_PER_HALF = Phase(
+    "qualify",
+    (
+        ELECT,
+        ApplyThresholdPerPart(
+            share=Fraction(5, 100),
+            section="zweitstimme",
+            level="bezirk",
+            part="stadthaelfte",
+            number_unit_seats=1,
+            provision="Sec. 32a (3)",
+        ),
+    ),
+)
+QUALIFY_BY_CAST = Phase(
+    "qualify",
+    (
+        ELECT,
+        ApplyThreshold(
+            share=Fraction(5, 100),
+            section="zweitstimme",
+            level="bezirk",
+            counts_invalid=True,
+            number_unit_seats=1,
+            provision="Sec. 18",
+        ),
+    ),
+)
+QUALIFY_BY_VALID = Phase(
+    "qualify",
+    (
+        ELECT,
+        ApplyThreshold(
+            share=Fraction(5, 100),
+            section="zweitstimme",
+            level="bezirk",
+            number_unit_seats=1,
+            provision="Sec. 18",
+        ),
+    ),
+)
 
 
 def _get_division(to_lists: Step) -> tuple[Step, ...]:
@@ -138,8 +215,17 @@ def _get_allocation(raised_to_lists: Step) -> Phase:
     )
 
 
-# In the raised chamber no list loses a seat.
-ALLOCATE = _get_allocation(
+# In the raised chamber the seats of a party are divided among its lists again, with their
+# Wahlkreis seats as the least number.
+ALLOCATE_FROM_UNIT_SEATS = _get_allocation(
+    RaiseListsFromUnitSeats(section="zweitstimme", level="bezirk", provision="Sec. 73 LWO")
+)
+# Or only the seats it gains go to its lists, by the votes left after the Wahlkreis seats.
+ALLOCATE_BY_VOTES_LEFT = _get_allocation(
+    RaiseListsByVotesLeft(section="zweitstimme", level="bezirk", provision="Sec. 73 (6) LWO")
+)
+# Or they are divided again so that no list loses a seat.
+ALLOCATE_KEEPING_SEATS = _get_allocation(
     ApportionToLists(
         method=calc.compute_largest_remainder,
         section="zweitstimme",
@@ -148,33 +234,9 @@ ALLOCATE = _get_allocation(
         provision="Sec. 17 (3), 19 (1)",
     )
 )
-# The seats a party gains go to its lists by the votes left after the Wahlkreis seats.
-ALLOCATE_BY_VOTES_LEFT = _get_allocation(
-    RaiseListsByVotesLeft(section="zweitstimme", level="bezirk", provision="Sec. 73 (6) LWO")
-)
 
 # No provision of its own: it assembles what Sec. 16 to 19 have decided.
 FORM = Phase("form", (FormChamber(provision="Sec. 16 to 19"),))
-
-# 5 % of all Zweitstimmen cast in Berlin, or one Wahlkreis.
-COUNT_WITH_CAST = Phase(
-    "count",
-    (COUNT_FIRST, COUNT_SECOND, SumCastVotes(section="zweitstimme", provision="Sec. 18")),
-)
-QUALIFY_BY_CAST = Phase(
-    "qualify",
-    (
-        ELECT,
-        ApplyThreshold(
-            share=Fraction(5, 100),
-            section="zweitstimme",
-            level="bezirk",
-            counts_invalid=True,
-            number_unit_seats=1,
-            provision="Sec. 18",
-        ),
-    ),
-)
 
 TITLE = (
     "Gesetz über die Wahlen zum Abgeordnetenhaus und zu den "
@@ -191,47 +253,7 @@ LWAHLG_1990 = Law(
     in_force_from=date(1990, 10, 9),
     in_force_until=date(1995, 7, 2),
     inputs=(*ELECTION_INPUTS, LISTS),
-    protocol=(
-        Phase("frame", (SetChamberSize(seats=200, provision="Art. 25 (2) VvB"),)),
-        Phase(
-            "count",
-            (
-                COUNT_FIRST,
-                COUNT_SECOND,
-                SumVotes(
-                    section="zweitstimme",
-                    level="stadthaelfte",
-                    by="party",
-                    hierarchy="stadthaelfte",
-                    provision="Sec. 32a (3)",
-                ),
-                SumCastVotesPerUnit(
-                    section="zweitstimme",
-                    level="stadthaelfte",
-                    hierarchy="stadthaelfte",
-                    provision="Sec. 32a (3)",
-                ),
-            ),
-        ),
-        Phase(
-            "qualify",
-            (
-                ELECT,
-                ApplyThresholdPerPart(
-                    share=Fraction(5, 100),
-                    section="zweitstimme",
-                    level="bezirk",
-                    part="stadthaelfte",
-                    number_unit_seats=1,
-                    provision="Sec. 32a (3)",
-                ),
-            ),
-        ),
-        _get_allocation(
-            RaiseListsFromUnitSeats(section="zweitstimme", level="bezirk", provision="Sec. 73 LWO")
-        ),
-        FORM,
-    ),
+    protocol=(FRAME_200, COUNT_CAST_PER_HALF, QUALIFY_PER_HALF, ALLOCATE_FROM_UNIT_SEATS, FORM),
 )
 """The Landeswahlgesetz as it governed the first election in all of Berlin, in 1990."""
 
@@ -245,13 +267,7 @@ LWAHLG_1995 = Law(
     in_force_from=date(1995, 7, 3),
     in_force_until=date(1999, 1, 31),
     inputs=(*ELECTION_INPUTS, LISTS),
-    protocol=(
-        Phase("frame", (SetChamberSize(seats=150, provision="Art. 25 (2) VvB"),)),
-        COUNT_WITH_CAST,
-        QUALIFY_BY_CAST,
-        ALLOCATE_BY_VOTES_LEFT,
-        FORM,
-    ),
+    protocol=(FRAME_150, COUNT_CAST, QUALIFY_BY_CAST, ALLOCATE_BY_VOTES_LEFT, FORM),
 )
 """The Landeswahlgesetz as it governed the election of 1995."""
 
@@ -265,7 +281,7 @@ LWAHLG_1999 = Law(
     in_force_from=date(1999, 2, 1),
     in_force_until=date(2006, 3, 8),
     inputs=(*ELECTION_INPUTS, LISTS),
-    protocol=(FRAME, COUNT_WITH_CAST, QUALIFY_BY_CAST, ALLOCATE_BY_VOTES_LEFT, FORM),
+    protocol=(FRAME_130, COUNT_CAST, QUALIFY_BY_CAST, ALLOCATE_BY_VOTES_LEFT, FORM),
 )
 """The Landeswahlgesetz as it governed the elections of 1999 and 2001."""
 
@@ -279,7 +295,7 @@ LWAHLG_2006 = Law(
     in_force_from=date(2006, 3, 9),
     in_force_until=date(2025, 4, 29),
     inputs=(*ELECTION_INPUTS, LISTS),
-    protocol=(FRAME, COUNT_WITH_CAST, QUALIFY_BY_CAST, ALLOCATE, FORM),
+    protocol=(FRAME_130, COUNT_CAST, QUALIFY_BY_CAST, ALLOCATE_KEEPING_SEATS, FORM),
 )
 """The Landeswahlgesetz as it governed the elections from 2006 to 2023."""
 
@@ -292,24 +308,6 @@ LWAHLG_2025 = Law(
     source=SOURCE_2025,
     in_force_from=date(2025, 4, 30),
     inputs=(*ELECTION_INPUTS, LISTS),
-    protocol=(
-        FRAME,
-        Phase("count", (COUNT_FIRST, COUNT_SECOND)),
-        Phase(
-            "qualify",
-            (
-                ELECT,
-                ApplyThreshold(
-                    share=Fraction(5, 100),
-                    section="zweitstimme",
-                    level="bezirk",
-                    number_unit_seats=1,
-                    provision="Sec. 18",
-                ),
-            ),
-        ),
-        ALLOCATE,
-        FORM,
-    ),
+    protocol=(FRAME_130, COUNT_VALID, QUALIFY_BY_VALID, ALLOCATE_KEEPING_SEATS, FORM),
 )
 """The Landeswahlgesetz since 30 April 2025, applied for the first time in 2026."""

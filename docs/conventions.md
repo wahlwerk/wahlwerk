@@ -64,6 +64,9 @@ difference in the code is a difference in the law:
 - A number of the law stands at the step whose provision sets it, never in a constant.
   Two provisions that both say 5 % are two rules, and one can change without the other.
 - `ALLOCATE` is all that is worked out for one chamber size. A loop repeats it whole.
+- Where a law has several versions, every phase of every version has a name that says how it
+  differs (`COUNT_CAST`, `COUNT_VALID`), also one that only a single version uses. A protocol is
+  then a row of names, and two versions differ where the names do (`de/be/lwahlg.py`).
 - A step stands only where the law has the rule. What a neighbouring law has and this
   one does not is said in the docstring, not built as an empty step.
 - The fields of a `Law` come in the order of the class, with `source` and the dates
