@@ -46,7 +46,8 @@ core       errors, facts, trace
 - A new concept comes with its page in `docs/concepts/`.
 - A new law version comes with its page in `docs/laws/`, named by its id. Every step
   cites a provision, and every provision row says whether the text was read.
-- Literature goes into `docs/references.bib` by hand. A law is never a BibTeX entry;
+- Literature is in `docs/references.bib`, an export from Zotero that is replaced whole
+  and never edited by hand. A law is never a BibTeX entry;
   it is cited from its page, as `docs/references.md` says.
 - A claim about a law carries the statute, the version and a URL. A claim from memory
   is marked unverified.

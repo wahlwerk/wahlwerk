@@ -45,7 +45,7 @@ sweeps, biproportional methods, ranked votes.
 | Numbers | `int` for counts and seats, `fractions.Fraction` for shares. | A float must never decide a seat. |
 | Data classes | Frozen dataclasses in the core. Validation happens once, where data enters. | In the old engine pydantic checked every tally row and took most of the loading time. |
 | Tooling | uv, ruff, mypy in strict mode, pytest, hypothesis. | These are already in use. |
-| References | Literature in `docs/references.bib`, kept by hand and belonging to this project alone. Laws are cited by hand from their page (`docs/references.md`). | A law has versions and provisions, which a bibliography cannot hold, and the literature is a few dozen works at most. |
+| References | Literature in `docs/references.bib`, the export of the project's own Zotero collection. Laws are cited by hand from their page (`docs/references.md`). | A law has versions and provisions, which a bibliography cannot hold, and the literature is a few dozen works at most. |
 | Docs | Markdown in `docs/`, built later with Sphinx. | The pages have to exist before the build does. |
 
 Open decisions, each for the maintainers:

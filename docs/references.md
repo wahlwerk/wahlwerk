@@ -4,15 +4,18 @@ Three kinds of source, each cited in its own way.
 
 | Kind | Where it is recorded | How it is cited |
 | --- | --- | --- |
-| Literature (books, papers) | `docs/references.bib`, kept by hand | By its key, `Pukelsheim.ProportionalRepresentationApportionment.2017`. |
+| Literature (books, papers) | `docs/references.bib`, an export from Zotero | By its key, `Pukelsheim.ProportionalRepresentationApportionment.2017`. |
 | Laws and court decisions | The law's page in `docs/laws/` | By hand, provision and short name: `Sec. 35 (8) LWG LSA`. |
 | Data (results, recorded votes) | The `[source]` of the bundle in wahlwerk-data | Under the result it fed, with the attribution the publisher asks for. |
 
 ## Literature
 
-- `references.bib` belongs to this project alone. An entry is added by hand when a
-  docstring or a page first cites the work, and checked against the publication then.
-- An entry that has not been checked says so in a `note` field.
+- `references.bib` is the export of the project's own Zotero collection, with Zotero's
+  citation keys. It is replaced whole by a new export and never edited by hand; a
+  correction is made in Zotero.
+- The collection holds only works wahlwerk cites. It shares nothing with any other
+  project.
+- The export carries no attached files, abstracts or notes.
 - A formula in `calc` cites the work it follows and the equation or page.
 
 ## Laws
