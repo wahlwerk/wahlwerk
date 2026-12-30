@@ -22,7 +22,14 @@ def chamber(seats: int) -> Chamber:
 def division(*ballots: dict[str, int], candidates: tuple[str, ...] = ("yes",)) -> Division:
     options = tuple(dict.fromkeys((*candidates, "no", "abstain")))
     return Division(
-        "example.council", date(2026, 5, 4), "A motion", options, candidates, ballots, False
+        "example.council",
+        date(2026, 5, 4),
+        "motion",
+        "A motion",
+        options,
+        candidates,
+        ballots,
+        False,
     )
 
 

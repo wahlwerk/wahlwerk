@@ -14,6 +14,7 @@ from wahlwerk import calc
 from wahlwerk.engine import Phase, Step
 from wahlwerk.law import Law
 from wahlwerk.rules import (
+    ELECTION,
     ELECTION_INPUTS,
     ApplyThreshold,
     ApportionSeats,
@@ -52,6 +53,7 @@ CAUCUS = SetCaucusSizeFromAllVotes(
 LWG_2021 = Law(
     id="de.st.lwg.2021",
     title="Wahlgesetz des Landes Sachsen-Anhalt (LWG)",
+    matter=ELECTION,
     body="de.st.landtag",
     version=(
         "LWG in der Fassung der Bekanntmachung vom 18. Februar 2010 (GVBl. LSA S. 80), "

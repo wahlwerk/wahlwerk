@@ -21,6 +21,7 @@ VERF_2020_ART_65 = Law(
     id="de.st.verf.2020.art65",
     title="Verfassung des Landes Sachsen-Anhalt, Artikel 65: Bildung der Landesregierung",
     body="de.st.landtag",
+    matter="election-of-head-of-government",
     version=(
         "Verfassung des Landes Sachsen-Anhalt vom 16. Juli 1992 (GVBl. LSA S. 600), zuletzt "
         "geändert durch Artikel 1 des Gesetzes vom 20. März 2020 (GVBl. LSA S. 64)"

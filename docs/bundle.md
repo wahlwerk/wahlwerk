@@ -75,8 +75,10 @@ divisions/<body>/<day>-<what>/
   ballots.csv
 ```
 
-`division.toml` holds `schema`, `body`, `date`, `subject` (what was voted on),
+`division.toml` holds `schema`, `body`, `date`, `matter` (the key the law for this kind
+of decision is found by), `subject` (what was voted on),
 `options` (everything a vote could be cast for), `candidates` (the options that can
-win), `secret` (true or false) and `[source]`. `ballots.csv` has the columns
+win), `secret` (true or false), optionally `[parties]` (the party of a candidate who is
+a person) and `[source]`. `ballots.csv` has the columns
 `ballot,option,count`, with the ballots numbered from 1 without a gap.
 `wahlwerk.io.read_division` reads and checks both.

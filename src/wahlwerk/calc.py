@@ -15,6 +15,7 @@ __all__ = [
     "compute_largest_remainder",
     "compute_majority_first",
     "compute_majority_needed",
+    "compute_votes_from_outside",
     "compute_passing_share",
     "compute_whole_seats",
 ]
@@ -149,6 +150,34 @@ def compute_majority_needed(base: int, share: Fraction = Fraction(1, 2)) -> int:
     if base < 0:
         raise ValueError(f"a majority cannot be taken of {base}")
     return int(base * share) + 1
+
+
+def compute_votes_from_outside(votes: int, seats_own: int) -> int:
+    """The fewest votes a candidate must have got from outside the own group.
+
+    In a secret vote nobody knows who voted how. Certain is only this: a candidate
+    with more votes than the own group has seats got the difference from others.
+
+    Parameters
+    ----------
+    votes : int
+        The votes the candidate got.
+    seats_own : int
+        The seats of the group the candidate belongs to.
+
+    Returns
+    -------
+    int
+        ``votes - seats_own``, and 0 if the group alone could have given all votes.
+
+    Examples
+    --------
+    >>> compute_votes_from_outside(44, 39)
+    5
+    >>> compute_votes_from_outside(30, 39)
+    0
+    """
+    return max(votes - seats_own, 0)
 
 
 def compute_whole_seats(part: Fraction, total: Fraction, seats: int) -> int:

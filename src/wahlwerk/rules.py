@@ -60,6 +60,7 @@ __all__ = [
     "DecideByMajority",
     "RepeatBallots",
     "SIZE_CHAMBER",
+    "ELECTION",
     "ELECTION_INPUTS",
     "ENTITLEMENT",
     "HIERARCHIES",
@@ -97,6 +98,9 @@ TALLY = Fact("tally", Tally, "The counts of the vote at the lowest units.")
 OPTIONS = Fact("options", dict, "For every option the party behind it, or None.")
 HIERARCHIES = Fact("hierarchies", dict, "The ways the units group upwards, by name.")
 ELECTION_INPUTS = (TALLY, OPTIONS, HIERARCHIES)
+
+ELECTION = "election"
+"""The matter of every law a body is elected under."""
 
 SIZE_CHAMBER = Fact("size_chamber", int, "The seats the chamber has before overhang is added.")
 SIZE_MINIMUM = Fact("size_minimum", int, "The seats the law gives the chamber at least.")

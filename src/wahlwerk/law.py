@@ -38,6 +38,10 @@ class Law:
         The title of the law.
     body : str
         The key of the body it governs, e.g. ``de.st.landtag``.
+    matter : str
+        What it decides for that body, as a short key: ``election`` for the law the
+        body is elected under, ``election-of-head-of-government`` for the rule by
+        which it elects one. A body has one law in force per matter.
     version : str
         Which text this version follows: the publication and its last amendment.
     inputs : tuple of Fact
@@ -56,6 +60,7 @@ class Law:
     id: str
     title: str
     body: str
+    matter: str
     version: str
     inputs: tuple[Fact, ...]
     protocol: tuple[Step | Phase, ...]
@@ -67,8 +72,8 @@ class Law:
     def __post_init__(self) -> None:
         _check_key(self.id, "a law id")
         _check_key(self.body, f"the body of law {self.id!r}")
-        if not self.title or not self.version:
-            raise LawError(f"law {self.id!r} needs a title and the version of its text")
+        if not self.title or not self.version or not self.matter:
+            raise LawError(f"law {self.id!r} needs a title, a matter and the version of its text")
         if (
             self.in_force_from is not None
             and self.in_force_until is not None
@@ -157,7 +162,7 @@ class Law:
 
 
 class LawRegistry:
-    """The known versions of laws, found by id or by body, day and what they produce.
+    """The known versions of laws, found by id or by body, day and matter.
 
     Parameters
     ----------
@@ -183,11 +188,20 @@ class LawRegistry:
             raise LawError(f"no law {law_id!r}; known: {sorted(self._by_id)}")
         return self._by_id[law_id]
 
-    def get_in_force(self, body: str, on: date, *, produces: Fact) -> Law:
-        """The version that governed ``body`` on ``on`` and produces the fact asked for.
+    def get_in_force(self, body: str, on: date, *, matter: str) -> Law:
+        """The version that governed ``matter`` for ``body`` on the day ``on``.
 
-        A body is governed by several laws at once (one elects it, another says how it
-        decides), so the fact wanted picks the law: the chamber, or a decision.
+        A body is governed by several laws at once: one elects it, others say how it
+        decides this or that. The matter picks the law.
+
+        Parameters
+        ----------
+        body : str
+            The key of the body.
+        on : date
+            The day of the election or the vote.
+        matter : str
+            What is decided, e.g. ``election``.
 
         Raises
         ------
@@ -196,15 +210,17 @@ class LawRegistry:
             overlap, which is a gap in the registry and not a choice to make here.
         """
         found = [
-            law
-            for law in self
-            if law.body == body and law.is_in_force(on) and produces.name in law.get_produced()
+            law for law in self if law.body == body and law.matter == matter and law.is_in_force(on)
         ]
         if not found:
-            raise LawError(f"no law on record that gives {produces.name!r} for {body!r} on {on}")
+            matters = sorted({law.matter for law in self if law.body == body})
+            raise LawError(
+                f"no law on record for {matter!r} of {body!r} on {on}; "
+                f"matters on record for this body: {matters}"
+            )
         if len(found) > 1:
             raise LawError(
-                f"several laws give {produces.name!r} for {body!r} on {on}: "
+                f"several laws govern {matter!r} of {body!r} on {on}: "
                 f"{sorted(law.id for law in found)}; record their dates"
             )
         return found[0]

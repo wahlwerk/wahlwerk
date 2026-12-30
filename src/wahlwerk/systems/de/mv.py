@@ -17,6 +17,7 @@ from wahlwerk import calc
 from wahlwerk.engine import Phase, Step
 from wahlwerk.law import Law
 from wahlwerk.rules import (
+    ELECTION,
     ELECTION_INPUTS,
     ApplyThreshold,
     ApportionSeats,
@@ -49,6 +50,7 @@ LKWG_2011 = Law(
         "Gesetz über die Wahlen im Land Mecklenburg-Vorpommern "
         "(Landes- und Kommunalwahlgesetz - LKWG M-V)"
     ),
+    matter=ELECTION,
     body="de.mv.landtag",
     version=(
         "LKWG M-V vom 16. Dezember 2010 (GVOBl. M-V S. 690), Fassung gültig vom "

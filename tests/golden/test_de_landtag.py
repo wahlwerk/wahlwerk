@@ -17,7 +17,7 @@ import pytest
 
 from wahlwerk.io import read_bundle
 from wahlwerk.model import Chamber
-from wahlwerk.rules import CHAMBER, get_election_inputs
+from wahlwerk.rules import ELECTION, get_election_inputs
 from wahlwerk.systems.de import LAWS
 from wahlwerk.trace import Trace
 
@@ -102,7 +102,7 @@ def election(request: pytest.FixtureRequest) -> tuple[str, date]:
 @pytest.fixture(scope="module")
 def trace(election: tuple[str, date]) -> Trace:
     body, day = election
-    law = LAWS.get_in_force(body, day, produces=CHAMBER)
+    law = LAWS.get_in_force(body, day, matter=ELECTION)
     assert law.id == ELECTIONS[election][0]
     return law.run(get_election_inputs(read_bundle(folder(body, day))))
 

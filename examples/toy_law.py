@@ -98,6 +98,7 @@ TOY_LAW = Law(
     id="example.toy.2026",
     title="Toy law",
     body="example.council",
+    matter="election",
     version="As written in this file.",
     inputs=(TALLY,),
     protocol=(

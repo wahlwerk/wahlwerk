@@ -7,7 +7,7 @@ by the data, and checked against what the data declares.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from wahlwerk.errors import InputError
@@ -358,6 +358,9 @@ class Division:
         The key of the body that voted.
     day : date
         The day of the vote.
+    matter : str
+        What kind of decision this is, as the key the law for it is found by, e.g.
+        ``election-of-head-of-government``.
     subject : str
         What was voted on, in words.
     options : tuple of str
@@ -368,15 +371,19 @@ class Division:
         Per ballot, in order, the votes per option.
     is_secret : bool
         Whether the vote was secret, so that only counts exist.
+    parties : Mapping of str to str
+        For a candidate who is a person, the party he or she belongs to.
     """
 
     body: str
     day: date
+    matter: str
     subject: str
     options: tuple[str, ...]
     candidates: tuple[str, ...]
     ballots: tuple[Mapping[str, int], ...]
     is_secret: bool
+    parties: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.ballots:

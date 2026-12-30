@@ -36,6 +36,7 @@ def test_an_enacted_law_cites_every_step() -> None:
             id="example.toy.2027",
             title="Toy law",
             body="example.council",
+            matter="election",
             version="As written.",
             inputs=TOY_LAW.inputs,
             protocol=uncited,
@@ -62,7 +63,7 @@ def test_a_tie_for_the_last_seat_stops_the_run() -> None:
         odd.run({TOY["TALLY"]: tied})
 
 
-def test_the_registry_finds_the_law_by_body_day_and_what_it_produces() -> None:
+def test_the_registry_finds_the_law_by_body_day_and_matter() -> None:
     early = TOY_LAW.with_changes(
         id="example.toy.2020",
         based_on=None,
@@ -73,15 +74,13 @@ def test_the_registry_finds_the_law_by_body_day_and_what_it_produces() -> None:
         id="example.toy.2026.dated", based_on=None, in_force_from=date(2026, 1, 1)
     )
     registry = LawRegistry([early, late])
-    assert (
-        registry.get_in_force("example.council", date(2024, 5, 1), produces=TOY["SEATS"]) is early
-    )
-    assert registry.get_in_force("example.council", date(2026, 5, 1), produces=TOY["SEATS"]) is late
-    with pytest.raises(LawError, match="no law on record"):
-        registry.get_in_force("example.council", date(2019, 1, 1), produces=TOY["SEATS"])
+    assert registry.get_in_force("example.council", date(2024, 5, 1), matter="election") is early
+    assert registry.get_in_force("example.council", date(2026, 5, 1), matter="election") is late
+    with pytest.raises(LawError, match="no law on record for 'election'"):
+        registry.get_in_force("example.council", date(2019, 1, 1), matter="election")
     with pytest.raises(LawError, match="several laws"):
         LawRegistry([early, TOY_LAW]).get_in_force(
-            "example.council", date(2024, 5, 1), produces=TOY["SEATS"]
+            "example.council", date(2024, 5, 1), matter="election"
         )
 
 

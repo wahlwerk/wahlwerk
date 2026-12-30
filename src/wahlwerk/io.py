@@ -310,7 +310,7 @@ def _write_csv(path: Path, columns: tuple[str, ...], rows: Iterable[Sequence[obj
 def read_division(directory: str | Path) -> Division:
     """Read and check the recorded vote of a chamber in ``directory``.
 
-    The folder holds ``division.toml`` (body, date, subject, options, candidates,
+    The folder holds ``division.toml`` (body, date, matter, subject, options, candidates,
     whether the vote was secret, the source) and ``ballots.csv`` with the columns
     ``ballot,option,count``.
 
@@ -346,11 +346,13 @@ def read_division(directory: str | Path) -> Division:
         return Division(
             body=_text(declared, "body", where),
             day=_day(declared, where),
+            matter=_text(declared, "matter", where),
             subject=_text(declared, "subject", where),
             options=_texts(declared, "options", where),
             candidates=_texts(declared, "candidates", where),
             ballots=tuple(ballots[number] for number in sorted(ballots)),
             is_secret=is_secret,
+            parties={str(k): str(v) for k, v in _table(declared, "parties", where).items()},
         )
     except InputError as error:
         raise InputError(f"{root}: {error}") from error
@@ -366,13 +368,15 @@ def write_division(
         f"schema = {SCHEMA}",
         f"body = {_toml(division.body)}",
         f"date = {division.day.isoformat()}",
+        f"matter = {_toml(division.matter)}",
         f"subject = {_toml(division.subject)}",
         f"options = {_toml(list(division.options))}",
         f"candidates = {_toml(list(division.candidates))}",
         f"secret = {_toml(division.is_secret)}",
     ]
-    if source:
-        lines += ["", "[source]", *(f"{key} = {_toml(value)}" for key, value in source.items())]
+    for name, table in (("parties", division.parties), ("source", source or {})):
+        if table:
+            lines += ["", f"[{name}]", *(f"{key} = {_toml(value)}" for key, value in table.items())]
     (root / "division.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     _write_csv(
         root / "ballots.csv",
