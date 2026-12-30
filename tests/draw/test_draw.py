@@ -19,6 +19,7 @@ from wahlwerk.draw import (
     draw_chamber_card,
 )
 from wahlwerk.draw.bands import compute_stretches
+from wahlwerk.draw.seating import Point
 from wahlwerk.errors import InputError
 from wahlwerk.model import Chamber, Mandate
 from wahlwerk.systems.de import PARTY_COLORS
@@ -68,6 +69,68 @@ def test_the_line_of_a_majority_parts_the_seats(plan: str, seats: int) -> None:
             )
             is_down = plan == "opposing_benches" and centre[0] > 0
             assert ((centre[along] < here) != is_down) == (place <= number)
+
+
+def _get_distance(point: Point, start: Point, end: Point) -> float:
+    """From a point to a straight piece of a line."""
+    (x, y), (ax, ay), (bx, by) = point, start, end
+    length = math.dist(start, end) ** 2
+    if not length:
+        return math.dist(point, start)
+    part = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length
+    part = max(0.0, min(1.0, part))
+    return math.dist(point, (ax + part * (bx - ax), ay + part * (by - ay)))
+
+
+def _is_crossed(a: Point, b: Point, c: Point, d: Point) -> bool:
+    """Whether the way from a to b crosses that from c to d."""
+
+    def turn(p: Point, q: Point, r: Point) -> bool:
+        return (q[0] - p[0]) * (r[1] - p[1]) > (q[1] - p[1]) * (r[0] - p[0])
+
+    return turn(a, b, c) != turn(a, b, d) and turn(c, d, a) != turn(c, d, b)
+
+
+@pytest.mark.parametrize("plan", ["semicircle", "horseshoe", "circle"])
+@pytest.mark.parametrize("seats", [2, 3, 5, 12, 31, 83, 97, 130, 159, 360, 650])
+def test_the_line_of_a_majority_touches_no_seat_and_parts_each_ring(plan: str, seats: int) -> None:
+    layout = compute_seat_layout(seats, plan)
+    centres, radius = layout.centres, layout.seat_radius
+    # the height at which the arc of a horseshoe begins
+    floor = layout.guides[0][1][1] if plan == "horseshoe" else 0.0
+    rings: dict[float, list[int]] = {}
+    for place, (x, y) in enumerate(centres):
+        # the seats in the legs of a horseshoe stand in the ring that they lead to
+        away = math.hypot(x, max(y - floor, 0.0) if plan == "horseshoe" else y)
+        rings.setdefault(round(away, 6), []).append(place)
+
+    def follow(one: Point, other: Point) -> list[Point]:
+        """The way from a seat to the next one along their ring, with the clock."""
+        way = [one]
+        ends = []
+        for x, y in (one, other):
+            # a leg goes straight up to where its ring begins to bend
+            is_leg = plan == "horseshoe" and y < floor - 1e-9
+            ends.append((x, floor) if is_leg else (x, y))
+        turns = [(-math.pi / 2 - math.atan2(y - floor, x)) % (2 * math.pi) for x, y in ends]
+        away = math.dist(ends[0], (0.0, floor))
+        parts = max(1, math.ceil(abs(turns[1] - turns[0]) / 0.06))
+        for part in range(parts + 1):
+            at = turns[0] + (turns[1] - turns[0]) * part / parts
+            way.append((-away * math.sin(at), floor - away * math.cos(at)))
+        return [*way, other]
+
+    numbers = range(1, seats) if seats < 40 else (1, 2, seats // 4, seats // 2 + 1, seats - 1)
+    for number in numbers:
+        pieces = list(pairwise(layout.cut(number).points))
+        for centre in centres:
+            nearest = min(_get_distance(centre, *piece) for piece in pieces)
+            assert nearest > radius, (number, centre)
+        for ring in rings.values():
+            for one, other in pairwise(ring):
+                way = list(pairwise(follow(centres[one], centres[other])))
+                crossed = sum(_is_crossed(*step, *its) for step in way for its in pieces)
+                assert crossed % 2 == (one < number <= other), (number, one, other)
 
 
 def test_a_government_sits_opposite_the_others() -> None:

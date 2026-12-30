@@ -56,6 +56,10 @@ _COLUMNS_PER_ROW = 2
 """How much wider than deep a classroom is."""
 
 
+_ARC_STEPS = 48
+"""Of how many straight pieces half a turn in a line of a majority is made."""
+
+
 @dataclass(frozen=True)
 class Mark:
     """A line between two seats that follow each other, and where its label stands."""
@@ -171,12 +175,67 @@ def _place_arc(counts: Sequence[int]) -> list[tuple[float, float]]:
     return sorted(placed, key=lambda its: (-its[0], its[1]))
 
 
-def _cut_ring(angle: float, inner: float, outer: float, lift: float) -> Mark:
-    """A line across the rings at an angle. Its label stands at its end, or on top."""
-    direction = math.cos(angle), math.sin(angle)
-    ends = tuple((at * direction[0], at * direction[1] + lift) for at in (inner, outer))
-    # far down on a side there is no room beside the seats
-    return Mark(ends, ends[1] if direction[1] > 0.9 else (0.0, outer + lift))
+def _cut_rings(
+    before: Sequence[tuple[float, float]], after: Sequence[tuple[float, float]]
+) -> list[tuple[float, float]]:
+    """A line across the rings, from the inside out, that touches no seat.
+
+    The seats of two rings do not stand behind each other, so the line has its own place on
+    each: between the last seat before it and the first one after it, as near to one straight
+    cut as they leave room. Between two rings it goes over to the next place.
+
+    Parameters
+    ----------
+    before, after : sequence of (float, float)
+        Turn and radius of the seats on each side, in the order of the seats, which is that
+        of the turn.
+
+    Returns
+    -------
+    list of (float, float)
+        Turn and radius of the corners of the line.
+    """
+    seats = [*before, *after]
+    radii = sorted({at for _, at in seats})
+    size = min(_LARGEST_SEAT, _SEAT * (1 - _INNER) / len(radii))
+    straight = (before[-1][0] + after[0][0]) / 2
+    corners: list[tuple[float, float]] = []
+    for place, ring in enumerate(radii):
+        # where a ring has no seat on one side, half a seat's room beside its last one
+        room = (size / _SEAT) / ring
+        last = max((turn for turn, at in before if at == ring), default=None)
+        first = min((turn for turn, at in after if at == ring), default=None)
+        if last is None:
+            last = min(turn for turn, at in after if at == ring) - room
+        if first is None:
+            first = last + room
+        # near the straight cut, but at least half a seat's room from the next seat
+        away = min(first - last, 1.1 * (size / _SEAT) / ring) / 2
+        turn = max(last + away, min(first - away, straight))
+        inner = (radii[place - 1] + ring) / 2 if place else ring - size
+        outer = (ring + radii[place + 1]) / 2 if place + 1 < len(radii) else ring + size / 2
+        if corners:
+            # over to the next place along the ring, since a straight way would cut the bend
+            begin = corners[-1][0]
+            parts = math.ceil(abs(turn - begin) / math.pi * _ARC_STEPS)
+            corners += [(begin + (turn - begin) * part / parts, inner) for part in range(1, parts)]
+        corners += [(turn, inner), (turn, outer)]
+    return corners
+
+
+def _mark_arc(placed: Sequence[tuple[float, float]], number: int, lift: float = 0.0) -> Mark:
+    """The line behind a seat of a half circle, whose seats are given by angle and radius.
+
+    Its label stands at its end, or on top: far down on a side there is no room beside the seats.
+    """
+    turned = [(-angle, at) for angle, at in placed]
+    points = tuple(
+        (at * math.cos(turn), -at * math.sin(turn) + lift)
+        for turn, at in _cut_rings(turned[:number], turned[number:])
+    )
+    x, y = points[-1]
+    is_high = y - lift > 0.9 * math.hypot(x, y - lift)
+    return Mark(points, points[-1] if is_high else (0.0, max(at for _, at in placed) + lift))
 
 
 def compute_semicircle(seats: int) -> SeatLayout:
@@ -188,8 +247,7 @@ def compute_semicircle(seats: int) -> SeatLayout:
     radius = min(_SEAT * spacing, _LARGEST_SEAT) / 2
 
     def cut(number: int) -> Mark:
-        angle = (placed[number - 1][0] + placed[number][0]) / 2
-        return _cut_ring(angle, radii[0] - 2 * radius, 1 + radius, 0.0)
+        return _mark_arc(placed, number)
 
     radii = sorted({at for _, at in placed}) or [1.0]
     middle, depth = _compute_band(radii, radius)
@@ -237,10 +295,9 @@ def compute_horseshoe(seats: int) -> SeatLayout:
     def cut(number: int) -> Mark:
         first, last = len(left), len(left) + len(arc)
         if first < number < last:
-            angle = (arc[number - first - 1][0] + arc[number - first][0]) / 2
-            return _cut_ring(angle, inner, outer, lift)
+            return _mark_arc(arc, number - first, lift)
         here, there = centres[number - 1], centres[number]
-        if (here[0] < 0) != (there[0] < 0):  # a chamber of legs alone
+        if not arc and here[0] < 0 < there[0]:  # a chamber of legs alone
             return Mark(((0.0, lift + inner), top), top)
         return Mark(_cut_bench(here, there, spacing, inner, outer), top)
 
@@ -286,8 +343,18 @@ def compute_circle(seats: int) -> SeatLayout:
     radii = sorted({at for _, at in placed}) or [1.0]
 
     def cut(number: int) -> Mark:
-        angle = (placed[number - 1][0] + placed[number][0]) / 2
-        return _cut_ring(-math.pi / 2 - angle, radii[0] - 2 * radius, 1 + radius, 0.0)
+        # a ring has two borders: this one, and the place where the order begins. The line goes
+        # in here, around the floor in front of the seats, and out again there
+        inwards = _cut_rings(placed[:number], placed[number:])[::-1]
+        begin, floor = inwards[-1]
+        parts = 2 * _ARC_STEPS
+        around = [(begin * (1 - part / parts), floor) for part in range(1, parts + 1)]
+        points = tuple(
+            (-at * math.sin(angle), -at * math.cos(angle))
+            for angle, at in (*inwards, *around, (0.0, 1 + radius))
+        )
+        x, y = points[0]
+        return Mark(points, points[0] if y > 0.9 * math.hypot(x, y) else (0.0, 1 + radius))
 
     middle, depth = _compute_band(radii, radius)
     return SeatLayout(
