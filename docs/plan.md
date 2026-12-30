@@ -55,7 +55,7 @@ tools, stages 7 to 10 (`docs/decisions/0012-replace-six-tools.md`).
 Open decisions, each for the maintainers:
 
 - The licence. Every `LICENSE` file is GPL-3.0, and the old README said Apache-2.0.
-- Whether pydantic stays at the edges (bundles, laws as JSON) or goes completely.
+- Whether pydantic comes back at the edges, for laws as JSON. Today the engine does not use it.
 
 ## The five design questions
 
@@ -155,7 +155,6 @@ Each stage works on its own and ends with something that can be run.
 | 4. Chamber to decision (built 2026-12-30) | Built: the division with any options and several candidates, the decision, majorities of the members or of the votes cast, ballots in a loop, the lookup of a law by body, day and matter, and Art. 65 (1) and (2) of the Verfassung of Sachsen-Anhalt with the vote on ending the term and the third ballot, the quorum and the majority of a motion (Art. 51) and two thirds of the members (Art. 78), a member who leaves and the successor (Sec. 40 LWG LSA in two versions), and the timeline of a body. Also built: holders of mandates with placeholders, caucuses, and named votes added up per caucus. Also built: the record of a term in the archive, with the days a seat was vacant, and `LAWS.run_term`. Also built: who may form a caucus and who joins or leaves one (Art. 47), the end of the term (Art. 43), and by-elections (Sec. 43 LWG LSA). This stage is finished. | The elections of the Ministerpräsident of 16 September 2021 and of 8 December 2026 come out as recorded, ballot by ballot, and each trace leads back to the election that formed the Landtag. In the 8th Landtag all eight successors are the ones the Landeswahlleiterin named, its Fraktionen have the published sizes at the beginning and the end, and a vote by name of May 2026 leads back over all of them to the election of 2021. |
 | 5. A second system | One law of another country in `systems/`. | The change touches nothing below `systems/`. |
 | 6. Drawing and site (chamber drawing built 2026-12-30) | Drawings from a trace, the site rebuilt on them. Open: the drawing of a law, and the site. | The law page of the site shows the same steps as the trace. |
-
 | 7. The small formulas (built 2026-12-30) | Four more quotas, the quota method, a minimum and a bonus, the contested garment rule, checks of a division, the Banzhaf index, the scores of party systems, diversity, the weight of a vote, a pie and bars of disproportionality. | apportionment, powerindex, electoral and poli-sci-kit are replaced: `tests/tools/test_tools.py` meets their numbers on the same input and names each difference. electoral is written in R and was not run; its published examples are worked out by hand. |
 | 8. Seats in two directions (planned) | Biproportional apportionment by alternating scaling, the simpler methods voting compares it with, the entropy of a result, votes drawn at random around a real election, and the laws of Iceland and Norway. | An election of each country comes out as published, seat for seat, and a test meets the numbers of voting. |
 | 9. Other ballots (planned) | A record for ballots that rank, approve or score, with its place in the archive. The transferable vote, runoffs, Condorcet, positional, approval and score methods, open lists, and the thresholds still missing. | With stages 7 and 8, votelib is replaced: the elections in its `tests/real` come out the same, each checked against the published result, and a test meets its numbers for every method. |
@@ -167,3 +166,36 @@ stage 5.
 
 The riskiest part is the general model of facts in stage 1, because every later stage
 stands on it. Stage 5 is the proof that it is general.
+
+## 7. Where it stands and what comes next
+
+As of 2026-12-30, stages 1 to 4 and 7 are finished, and of stage 6 the drawing of a chamber.
+The archive has 21 elections: ten of the Abgeordnetenhaus von Berlin, nine of the Landtag of
+Mecklenburg-Vorpommern and two of the Landtag of Sachsen-Anhalt. Berlin has no law in
+`systems/` yet, so its elections can be read but not run.
+
+The website still shows the first engine. `build.py` of `wahlwerk-site` imports modules that
+no longer exist, so the site cannot be built again before stage 6.
+
+Proposed order, not agreed yet:
+
+| Step | What it gives | Done when |
+| --- | --- | --- |
+| 6a. The drawing of a law | `draw` shows a protocol: its phases, its steps and the provision of each. | The drawing of each law on record lists the steps of its trace, in the same order. |
+| 6b. A plan for the site | One page on who reads it, which pages it has, and what each one shows. | The maintainer has agreed to it. |
+| 6c. The site on the trace | One election from the votes to the chamber, step by step, then the pages for the laws and the formulas. | The site builds from this engine, and nothing in it imports the first one. |
+| 10a. Change one rule | A page on which a real election runs again with one number of its law changed, such as the threshold. It is a first part of stage 10 and does not need stage 8. | The page gives the seats that the same change gives in Python. |
+| 5 and 8. A second country | The law of Norway or Iceland, and seats in two directions. | As in the table above. |
+
+Two things can be done at any time in between: the law of Berlin, for which the data is there,
+and stage 9.
+
+The engine needs nothing but Python itself from version 3.11 on. It should therefore run in a
+browser through Pyodide, which has not been tried. Step 10a starts with that test.
+
+To decide before 6b:
+
+- Who the site is for first: readers who want to understand an election, or people who want to
+  use the engine.
+- Whether it is in English only, or in German as well.
+- Whether the design of the first site stays.
