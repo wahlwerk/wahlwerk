@@ -7,14 +7,22 @@ end in a tie returns the tied names instead of choosing.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from fractions import Fraction
 
 __all__ = [
+    "compute_adams",
+    "compute_danish",
+    "compute_dean",
+    "compute_d_hondt",
+    "compute_huntington_hill",
+    "compute_imperiali",
     "compute_leaders",
     "compute_largest_remainder",
     "compute_majority_first",
     "compute_majority_needed",
+    "compute_modified_sainte_lague",
+    "compute_sainte_lague",
     "compute_share_needed",
     "compute_votes_from_outside",
     "compute_passing_share",
@@ -122,6 +130,131 @@ def compute_majority_first(
         if 2 * count > total and 2 * plain[name] <= seats:
             return compute_largest_remainder(votes, seats, first=name)
     return plain, tied
+
+
+def _divide_by_claims(
+    votes: Mapping[str, int],
+    seats: int,
+    get_signpost: Callable[[int], Fraction],
+    *,
+    is_squared: bool = False,
+) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Divide ``seats`` by a divisor method (highest averages).
+
+    A name that has ``k`` seats claims its next one with ``votes / signpost(k)``. The
+    highest claims get the seats. The signposts are what one method differs in from
+    another (Pukelsheim.ProportionalRepresentationApportionment.2017,
+    Balinski.FairRepresentationMeeting.2001).
+
+    With ``is_squared`` the function gives the square of the signpost, and the squares of
+    the claims are compared: the order is the same, and no root has to be taken.
+    """
+    if seats < 0 or sum(votes.values()) <= 0 or min(votes.values()) < 0:
+        raise ValueError(f"cannot divide {seats} seats among the votes {dict(votes)}")
+    signposts = [get_signpost(number) for number in range(seats)]
+    # a signpost of zero makes a claim that comes before every other
+    claims = []
+    for name, count in votes.items():
+        weight = count**2 if is_squared else count
+        if weight:  # a name without votes claims nothing
+            claims += [
+                (not post, weight / post if post else Fraction(0), name) for post in signposts
+            ]
+    claims.sort(key=lambda claim: claim[:2], reverse=True)
+    result = dict.fromkeys(votes, 0)
+    if not seats:
+        return result, ()
+    if len(claims) > seats and claims[seats - 1][:2] == claims[seats][:2]:
+        cut = claims[seats][:2]
+        for *claim, name in claims:  # those clearly above the cut have their seat
+            if tuple(claim) > cut:
+                result[name] += 1
+        return result, tuple(name for *claim, name in claims if tuple(claim) == cut)
+    for _, _, name in claims[:seats]:
+        result[name] += 1
+    return result, ()
+
+
+def compute_d_hondt(votes: Mapping[str, int], seats: int) -> tuple[dict[str, int], tuple[str, ...]]:
+    """D'Hondt (Jefferson): votes over 1, 2, 3 and so on. Favours larger names.
+
+    >>> compute_d_hondt({"a": 47, "b": 16, "c": 15, "d": 6}, 10)
+    ({'a': 6, 'b': 2, 'c': 2, 'd': 0}, ())
+    >>> compute_d_hondt({"a": 2, "b": 2, "c": 1}, 1)
+    ({'a': 0, 'b': 0, 'c': 0}, ('a', 'b'))
+    """
+    return _divide_by_claims(votes, seats, lambda k: Fraction(k + 1))
+
+
+def compute_sainte_lague(
+    votes: Mapping[str, int], seats: int
+) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Sainte-Laguë (Webster): votes over 1, 3, 5 and so on. Favours neither side.
+
+    >>> compute_sainte_lague({"a": 47, "b": 16, "c": 15, "d": 6}, 10)
+    ({'a': 5, 'b': 2, 'c': 2, 'd': 1}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: k + Fraction(1, 2))
+
+
+def compute_modified_sainte_lague(
+    votes: Mapping[str, int], seats: int
+) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Sainte-Laguë with a harder first seat: votes over 1.4, 3, 5 and so on.
+
+    >>> compute_modified_sainte_lague({"a": 60, "b": 28, "c": 12}, 4)
+    ({'a': 3, 'b': 1, 'c': 0}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: k + Fraction(1, 2) if k else Fraction(7, 10))
+
+
+def compute_danish(votes: Mapping[str, int], seats: int) -> tuple[dict[str, int], tuple[str, ...]]:
+    """The Danish method: votes over 1, 4, 7 and so on. Favours smaller names.
+
+    >>> compute_danish({"a": 60, "b": 28, "c": 12}, 5)
+    ({'a': 3, 'b': 1, 'c': 1}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: k + Fraction(1, 3))
+
+
+def compute_imperiali(
+    votes: Mapping[str, int], seats: int
+) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Imperiali: votes over 2, 3, 4 and so on. Favours larger names more than D'Hondt.
+
+    >>> compute_imperiali({"a": 60, "b": 28, "c": 12}, 5)
+    ({'a': 4, 'b': 1, 'c': 0}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: Fraction(k + 2))
+
+
+def compute_adams(votes: Mapping[str, int], seats: int) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Adams: every name with votes gets a first seat, then votes over 1, 2, 3 and so on.
+
+    >>> compute_adams({"a": 90, "b": 9, "c": 1}, 5)
+    ({'a': 3, 'b': 1, 'c': 1}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: Fraction(k))
+
+
+def compute_dean(votes: Mapping[str, int], seats: int) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Dean: the signpost is the harmonic mean of the seats held and one more.
+
+    >>> compute_dean({"a": 47, "b": 16, "c": 15, "d": 6}, 10)
+    ({'a': 5, 'b': 2, 'c': 2, 'd': 1}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: k * (k + 1) / (k + Fraction(1, 2)))
+
+
+def compute_huntington_hill(
+    votes: Mapping[str, int], seats: int
+) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Huntington-Hill: the signpost is the geometric mean of the seats held and one more.
+
+    >>> compute_huntington_hill({"a": 47, "b": 16, "c": 15, "d": 6}, 10)
+    ({'a': 5, 'b': 2, 'c': 2, 'd': 1}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: Fraction(k * (k + 1)), is_squared=True)
 
 
 def compute_majority_needed(base: int, share: Fraction = Fraction(1, 2)) -> int:
