@@ -13,6 +13,8 @@ each region or district.
   It then has [overhang](entitlement.md) where a single list would have none.
 - A law can give every unit seats of its own and divide them there, by the votes of that unit
   alone. A party then has a list in every unit, and no vote counts in another unit.
+- The seats of the units need not stand in the law. A law can divide the seats of the chamber
+  among the units by a count the vote brings with it, such as the people who live there.
 - A law can seat the winners of a party in the units of one list only as far as that list
   is owed seats, the winner with the largest share of the votes of the unit first. The
   others get no seat, their units send nobody, and the party holds no overhang.
@@ -27,7 +29,8 @@ each region or district.
 `election.toml` ([bundle.md](../bundle.md)). The steps are `wahlwerk.rules.ApportionToLists`
 and `wahlwerk.rules.DeductUnitSeatsPerList`, or `wahlwerk.rules.CoverUnitSeatsPerList` where
 the list has to cover the winners. Seats of their own the units get from
-`wahlwerk.rules.SetChamberSizePerUnit`, and `wahlwerk.rules.ApportionSeatsPerUnit` divides them. A law that uses them names the fact `LISTS` among
+`wahlwerk.rules.SetChamberSizePerUnit` or, by a count, from
+`wahlwerk.rules.ApportionSeatsToUnits`, and `wahlwerk.rules.ApportionSeatsPerUnit` divides them. A law that uses them names the fact `LISTS` among
 its inputs, and `get_election_inputs(bundle, law.inputs)` hands it over.
 
 In a raised chamber one of three steps divides the seats among the lists:

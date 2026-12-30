@@ -24,6 +24,7 @@ from wahlwerk.rules.election.facts import (
     HIERARCHIES,
     LISTS,
     OVERHANG,
+    SEATS_LEAST,
     SEATS_LIST,
     SEATS_PER_LIST,
     WINNERS_WITHOUT_SEAT,
@@ -38,6 +39,7 @@ __all__ = [
     "RaiseListsByVotesLeft",
     "RaiseListsFromUnitSeats",
     "SeatsPerList",
+    "SetLeastSeatsPerList",
 ]
 
 SeatsPerList = dict[str, dict[str | None, int]]
@@ -65,6 +67,10 @@ class ApportionToLists(Step):
         The level of the units that have lists. The votes are summed to it.
     keeps_held : bool
         Whether the lists hold seats from an earlier division that they cannot lose.
+    allows_short : bool
+        Whether a party with one list may have fewer seats than that list holds. The list is
+        then owed what the party has, and keeps the rest as overhang when the unit seats
+        are deducted.
     provision : str or None
         The provision of the law this step follows.
 
@@ -72,7 +78,8 @@ class ApportionToLists(Step):
     ------
     StepError
         If the record does not say which parties have a list per unit of this level, or a
-        party has fewer seats than its lists hold.
+        party has fewer seats than its lists hold. With ``allows_short`` that is refused
+        only for a party with several lists, where no rule says which of them falls short.
     UnresolvedTieError
         If two lists of a party have the same claim to its last seat. A lot between lists
         cannot be recorded yet.
@@ -82,6 +89,7 @@ class ApportionToLists(Step):
     section: str
     level: str
     keeps_held: bool
+    allows_short: bool = False
     phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
 
     def get_reads(self) -> tuple[Fact, ...]:
@@ -124,6 +132,8 @@ class ApportionToLists(Step):
     ) -> dict[str | None, int]:
         """The seats of one party per list, none below what the list holds."""
         fixed = {unit: seats for unit, seats in held.items() if unit not in votes}
+        if self.allows_short and len(votes) == 1 and not fixed and number < sum(held.values()):
+            return dict.fromkeys(votes, number)
         while True:
             left = number - sum(fixed.values())
             open_lists = {str(unit): unit for unit in votes if unit not in fixed}
@@ -299,6 +309,67 @@ class CoverUnitSeatsPerList(Step):
             "seats_list": {party: sum(lists.values()) for party, lists in filled.items()},
             "overhang": {},
         }
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetLeastSeatsPerList(Step):
+    """Set the seats each list has for certain before the chamber is raised, and each party.
+
+    A first division has given every list its seats. A list keeps the unit seats its party
+    won in its unit, and the party has a claim to the larger of the two numbers of each of
+    its lists. With ``takes_mean`` a list is sure of more than its unit seats: of the mean
+    of them and what it was owed, rounded up, where that is more. The party then has a
+    claim to the sum of what its lists are sure of.
+
+    Parameters
+    ----------
+    level : str
+        The level of the units that have lists.
+    takes_mean : bool
+        Whether a list is sure of the rounded-up mean of its unit seats and the seats it was
+        owed, and not of its unit seats only.
+    hierarchy : str
+        The hierarchy that says in which of them a won unit lies.
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    level: str
+    takes_mean: bool = False
+    hierarchy: str = "electoral"
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (ENTITLEMENT_PER_LIST, MANDATES_UNIT, HIERARCHIES)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (HELD_PER_LIST, SEATS_LEAST)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        owed = cast(SeatsPerList, facts["entitlement_per_list"])
+        winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+        tree = cast(dict[str, Hierarchy], facts["hierarchies"])[self.hierarchy]
+        won: SeatsPerList = {party: dict.fromkeys(lists, 0) for party, lists in owed.items()}
+        for winner in winners:
+            if winner.party in won:
+                place = tree.get_ancestor(winner.unit, self.level)
+                # a unit won where the party has no list stands outside the division
+                if place in won[winner.party]:
+                    won[winner.party][place] += 1
+        held: SeatsPerList = {}
+        least: dict[str, int] = {}
+        for party, lists in owed.items():
+            if self.takes_mean:
+                # the mean of two whole numbers, rounded up
+                held[party] = {
+                    place: max(won[party][place], (won[party][place] + seats + 1) // 2)
+                    for place, seats in lists.items()
+                }
+                least[party] = sum(held[party].values())
+            else:
+                held[party] = dict(won[party])
+                least[party] = sum(max(won[party][place], lists[place]) for place in lists)
+        return {"held_per_list": held, "seats_least": least}
 
 
 @dataclass(frozen=True, kw_only=True)

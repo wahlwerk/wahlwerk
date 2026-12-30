@@ -12,8 +12,9 @@ from wahlwerk import calc
 from wahlwerk.engine import Step
 from wahlwerk.errors import StepError
 from wahlwerk.facts import Fact
-from wahlwerk.model import Counts, Lot, UnitResult
+from wahlwerk.model import Counts, Hierarchy, Lot, UnitResult
 from wahlwerk.rules.election.facts import (
+    HIERARCHIES,
     LOTS,
     OPTIONS,
     get_cast_fact,
@@ -26,6 +27,7 @@ __all__ = [
     "AdmitEveryParty",
     "ApplyThreshold",
     "ApplyThresholdPerPart",
+    "ApplyThresholdPerUnit",
     "ElectNobodyPerUnit",
     "ElectOnePerUnit",
 ]
@@ -271,6 +273,77 @@ class ApplyThresholdPerPart(Step):
                 total = cast(dict[str, int], facts[self.get_reads()[3].name])[part]
             passed |= set(calc.compute_passing_share(votes, self.share, total=total))
         return {self.get_writes()[0].name: _keep(self, counts, passed, self.share)}
+
+    def get_stand_in(self) -> Step:
+        return AdmitEveryParty(section=self.section, level=self.level)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ApplyThresholdPerUnit(Step):
+    """Keep in each unit the parties with at least ``share`` of the votes of that unit.
+
+    Every unit of ``level`` asks the share by itself: a party takes part where it reaches it
+    and nowhere else. Where the law has it, a party with enough unit seats in the unit takes
+    part there as well. For a law that divides the seats of each unit by itself.
+
+    Parameters
+    ----------
+    share : Fraction
+        The share of the valid votes of a unit a party needs there, e.g. ``Fraction(5, 100)``.
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units that ask the share, e.g. ``land``.
+    number_unit_seats : int or None
+        The unit seats won in the unit that do in place of the share, ``None`` if the law has
+        no such rule.
+    hierarchy : str
+        The hierarchy that says in which unit a won seat lies.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If no party takes part in a unit.
+    """
+
+    share: Fraction
+    section: str
+    level: str
+    number_unit_seats: int | None = None
+    hierarchy: str = "electoral"
+    phases: ClassVar[frozenset[str] | None] = frozenset({"qualify"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        counts = get_counts_fact(self.section, self.level, "party")
+        if self.number_unit_seats is None:
+            return (counts,)
+        return (counts, MANDATES_UNIT, HIERARCHIES)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (get_counts_fact(self.section, self.level, "eligible party"),)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        counts = cast(Counts, facts[self.get_reads()[0].name])
+        won: Counter[tuple[str, str | None]] = Counter()
+        if self.number_unit_seats is not None:
+            tree = cast(dict[str, Hierarchy], facts["hierarchies"])[self.hierarchy]
+            for winner in cast(tuple[UnitResult, ...], facts["mandates_unit"]):
+                won[(tree.get_ancestor(winner.unit, self.level), winner.party)] += 1
+        rows: dict[str, dict[str, int]] = {}
+        for unit, votes in counts.rows.items():
+            passed = set(calc.compute_passing_share(votes, self.share, total=sum(votes.values())))
+            if self.number_unit_seats is not None:
+                passed |= {p for p in votes if won[(unit, p)] >= self.number_unit_seats}
+            if not passed:
+                raise StepError(
+                    f"{self.name}: no party reaches {self.share} of the votes in {unit!r}"
+                )
+            rows[unit] = {party: count for party, count in votes.items() if party in passed}
+        return {
+            self.get_writes()[0].name: Counts(counts.section, counts.level, "eligible party", rows)
+        }
 
     def get_stand_in(self) -> Step:
         return AdmitEveryParty(section=self.section, level=self.level)

@@ -48,6 +48,7 @@ the code, in `systems/de/st/lwg.py`, has the same id.
 | [uk.union.rpa.2010](uk/union/rpa.2010.md) | House of Commons, since the constituencies of 2010 | Built, five elections reproduced. Text read on 2026-12-30; the Orders in Council that describe the constituencies not. |
 | [de.bund.gg.1949.art63](de/bund/gg.1949.art63.md) | Deutscher Bundestag, election of the Bundeskanzler | Built, 24 elections reproduced; the ballot of Art. 63 (4) is not modelled. Text read on 2026-12-30. |
 | [de.bund.gg.1949.art67](de/bund/gg.1949.art67.md) | Deutscher Bundestag, constructive vote of no confidence | Built, two votes reproduced. Text read on 2026-12-30. |
+| [de.bund.wahlg.1949](de/bund/wahlg.1949.md) | Deutscher Bundestag, the election of 1949 | Built, one election reproduced in every Land. Taken from text recognition of the gazette; not read against the scan by a person. Last day unverified. |
 | [de.bund.wahlg.1953](de/bund/wahlg.1953.md) | Deutscher Bundestag, the election of 1953 | Built, one election reproduced in every Land. Taken from text recognition of the gazette; not read against the scan by a person. |
 | [de.bund.bwahlg.1956](de/bund/bwahlg.1956.md) | Deutscher Bundestag, 1957 to 1964 | Built, two elections reproduced in every Land. Taken from text recognition of the gazette. First day unverified. |
 | [de.bund.bwahlg.1964](de/bund/bwahlg.1964.md) | Deutscher Bundestag, 1964 to 1985 | Built, six elections reproduced in every Land. Taken from text recognition of the gazette; the amending laws of those years not all read. |
@@ -56,6 +57,8 @@ the code, in `systems/de/st/lwg.py`, has the same id.
 | [de.bund.bwahlg.1993](de/bund/bwahlg.1993.md) | Deutscher Bundestag, 1993 to 1998 | Built, two elections reproduced in every Land. Taken from text recognition of the gazette. |
 | [de.bund.bwahlg.1998](de/bund/bwahlg.1998.md) | Deutscher Bundestag, 1998 to 2008 | Built, two elections reproduced in every Land. Taken from text recognition of the gazette. |
 | [de.bund.bwahlg.2008](de/bund/bwahlg.2008.md) | Deutscher Bundestag, 2008 to 2011 | Built, one election reproduced in every Land. The change of 2008 read on 2026-12-30, the rest taken from text recognition. Last day unverified. |
+| [de.bund.bwahlg.2013](de/bund/bwahlg.2013.md) | Deutscher Bundestag, 2013 to 2020 | Built, two elections reproduced in every Land. Sec. 6 read on 2026-12-31, the rest taken from text recognition. |
+| [de.bund.bwahlg.2020](de/bund/bwahlg.2020.md) | Deutscher Bundestag, 2020 to 2023 | Built, the election of 2021 reproduced in every Land, as held and after the repeat of 2024. The change of Sec. 6 read on 2026-12-31. |
 | [de.bund.bwahlg.2024](de/bund/bwahlg.2024.md) | Deutscher Bundestag, since 30 July 2024 | Built, one election reproduced in every Land. Text read on 2026-12-30; changes after 7 March 2024 not checked. |
 | de.st.lwg.2016 | Landtag of Sachsen-Anhalt | Note in `.github-private/notes/laws/`, no code. |
 | de.mv.lwg.1994 | Landtag of Mecklenburg-Vorpommern | Note in `.github-private/notes/laws/`, text missing. |

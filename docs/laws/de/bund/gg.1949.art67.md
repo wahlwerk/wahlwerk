@@ -52,5 +52,5 @@ Both votes under this article (`tests/golden/de/bund/test_bundeskanzler.py`):
 - 1 October 1982, the motion to elect Helmut Kohl: 256 votes of 249 needed, with 497
   members. Counts from the same book, chapter 6.1, p. 1023.
 
-The chamber of these runs is a number of seats typed into the test, as on the page of
+The chamber of these runs is that of the election before the vote, as on the page of
 [Art. 63](gg.1949.art63.md).

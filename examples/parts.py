@@ -24,6 +24,8 @@ from wahlwerk.model import (
     Mandate,
     Reserve,
     ReserveList,
+    Tally,
+    TallyRow,
     UnitResult,
 )
 from wahlwerk.rules import (
@@ -33,19 +35,25 @@ from wahlwerk.rules import (
     HIERARCHIES,
     MANDATES_UNIT,
     RESERVES,
+    SEATS_TO_APPORTION,
+    SIZE_CHAMBER,
     SIZE_MINIMUM,
+    TALLY,
     AdmitEveryParty,
     ApplyThreshold,
     ApportionSeats,
     ApportionSeatsPerUnit,
+    ApportionSeatsToUnits,
     CountBallot,
     CountBallotByCaucus,
     CoverUnitSeatsPerList,
     DecideByMajority,
     FillFromReserve,
     FormChamber,
+    RaiseUntilLeastSeats,
     RepeatBallots,
     SetChamberSizePerUnit,
+    SetLeastSeatsPerList,
     VacateSeat,
     compute_decision,
     get_counts_fact,
@@ -194,6 +202,40 @@ per_unit = run_protocol(
     },
 )
 print("per unit:", per_unit.get_fact("entitlement_per_list"))
+
+# %% Seats that go to the parts by their people, and a chamber raised to what each part owes
+PARTS = Hierarchy(
+    "electoral",
+    {"land": ("land", None), "north": ("district", "land"), "south": ("district", "land")},
+)
+LIST_VOTES = Counts(
+    "list",
+    "district",
+    "eligible party",
+    {"north": {"red": 60, "blue": 30}, "south": {"red": 10, "blue": 40}},
+)
+raised = run_protocol(
+    [
+        ApportionSeatsToUnits(method=calc.compute_sainte_lague, kind="people", level="district"),
+        ApportionSeatsPerUnit(method=calc.compute_sainte_lague, section="list", level="district"),
+        SetLeastSeatsPerList(level="district"),
+        RaiseUntilLeastSeats(method=calc.compute_sainte_lague, section="list", level="district"),
+    ],
+    {
+        TALLY: Tally(
+            [
+                TallyRow("north", "people", None, None, None, 500),
+                TallyRow("south", "people", None, None, None, 500),
+            ]
+        ),
+        SIZE_CHAMBER: 6,
+        SEATS_TO_APPORTION: 6,
+        get_counts_fact("list", "district", "eligible party"): LIST_VOTES,
+        MANDATES_UNIT: (UnitResult("north", "ada", "blue", 9),),
+        HIERARCHIES: {"electoral": PARTS},
+    },
+)
+print("least:", raised.get_fact("seats_least"), "chamber:", raised.get_fact("size_chamber"))
 
 # %% Winners who are seated only as far as the list of their place covers them
 cover = run_protocol(

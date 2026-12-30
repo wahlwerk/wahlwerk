@@ -25,7 +25,7 @@ The folder follows the key of the body, `de.st.landtag`, and the day of the vote
 | `schema` | The version of this format, `5`. | yes |
 | `body` | The key of the body that was voted on. | yes |
 | `date` | The day of the vote. | yes |
-| `kinds` | The kinds of count the tally uses. `votes` is the one cast for an option. | yes |
+| `kinds` | The kinds of count the tally uses. `votes` is the one cast for an option. A kind can be a count that is no vote, such as the `population` of a unit by which a law divides seats; its rows stand at the unit they are of. | yes |
 | `sections` | The votes on one paper, where a paper carries several. | yes |
 | `channels` | The ways votes were cast, where recorded. | yes |
 | `hierarchies` | The names of the hierarchies. Each has a file in `units/`. | yes |

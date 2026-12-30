@@ -1,5 +1,5 @@
-"""Golden tests: seventeen elections to the Deutscher Bundestag, run under the law in force
-on election day, must equal the published seats exactly.
+"""Golden tests: every election to the Deutscher Bundestag since 1949, run under the law in
+force on election day, must equal the published seats exactly.
 
 The published seats are those of ``official/seats.csv`` of each bundle: for every Land and
 party the seats, and how many of them were won in a Wahlkreis. Nothing is typed in here but
@@ -9,7 +9,12 @@ One election needs a word. In 1957 the CSU stood in the Saarland too, and its li
 two seats. The publisher's file books them under the CDU in the Saarland. The run gives them
 to the CSU, and the test moves them before it compares.
 
-No law is built for 1949, 2013, 2017 and 2021, so those four are not here.
+In 1949 the south-west was three Länder, and the law divided the seats in each. The publisher
+gives them as one, Baden-Württemberg, so the run is added up to that before it is compared.
+
+The election of 2021 is here twice: as held, and as it stood after the repeat in parts of
+Berlin on 11 February 2024. The seats after the repeat were worked out by the law of the
+election, which was no longer in force on the day of the repeat.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ BODY = "de.bund.bundestag"
 ARCHIVE = Path(__file__).parents[5] / "wahlwerk-data" / "elections"
 
 LAW_BY_DAY = {
+    date(1949, 8, 14): "de.bund.wahlg.1949",
     date(1953, 9, 6): "de.bund.wahlg.1953",
     date(1957, 9, 15): "de.bund.bwahlg.1956",
     date(1961, 9, 17): "de.bund.bwahlg.1956",
@@ -47,8 +53,18 @@ LAW_BY_DAY = {
     date(2002, 9, 22): "de.bund.bwahlg.1998",
     date(2005, 9, 18): "de.bund.bwahlg.1998",
     date(2009, 9, 27): "de.bund.bwahlg.2008",
+    date(2013, 9, 22): "de.bund.bwahlg.2013",
+    date(2017, 9, 24): "de.bund.bwahlg.2013",
+    date(2021, 9, 26): "de.bund.bwahlg.2020",
+    date(2024, 2, 11): "de.bund.bwahlg.2020",
     date(2025, 2, 23): "de.bund.bwahlg.2024",
 }
+# The day whose law decides, where it is not the day of the vote.
+LAW_OF_DAY = {date(2024, 2, 11): date(2021, 9, 26)}
+# The Länder of 1949 that the publisher gives as one.
+LAND_PUBLISHED = {"de.wb": "de.bw", "de.bd": "de.bw", "de.wh": "de.bw"}
+# The option the publisher books the winners of no party under.
+OTHERS = "andere-kreiswahlvorschlaege"
 
 # Seats the publisher books under another party than the list that won them.
 BOOKED_UNDER = {date(1957, 9, 15): {("de.sl", "csu"): "cdu"}}
@@ -71,7 +87,7 @@ def path(day: date) -> Path:
 
 @pytest.fixture(scope="module")
 def trace(day: date, path: Path) -> Trace:
-    law = LAWS.get_in_force(BODY, day, matter=ELECTION)
+    law = LAWS.get_in_force(BODY, LAW_OF_DAY[day] if day in LAW_OF_DAY else day, matter=ELECTION)
     assert law.id == LAW_BY_DAY[day]
     return law.run(get_election_inputs(read_bundle(path), law.inputs))
 
@@ -94,14 +110,14 @@ def get_seats(trace: Trace, tree: Hierarchy) -> Seats:
     won: dict[tuple[str, str | None], int] = {}
     for mandate in chamber.mandates:
         if mandate.won_in:
-            key = (tree.get_ancestor(mandate.won_in, "land"), mandate.party)
+            key = (tree.get_ancestor(mandate.won_in, "land"), mandate.party or OTHERS)
             won[key] = won[key] + 1 if key in won else 1
-    from_list = {
-        (land, party): number
-        for party, per_land in lists.items()
-        for land, number in per_land.items()
-        if number
-    }
+    from_list: dict[tuple[str, str | None], int] = {}
+    for party, per_land in lists.items():
+        for land, number in per_land.items():
+            key = (LAND_PUBLISHED[land] if land in LAND_PUBLISHED else land, party)
+            if number:
+                from_list[key] = from_list[key] + number if key in from_list else number
     return {
         key: (
             (won[key] if key in won else 0) + (from_list[key] if key in from_list else 0),

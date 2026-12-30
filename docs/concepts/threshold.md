@@ -13,6 +13,9 @@ that does not pass keeps the unit seats it won, but gets no seat from the divisi
   part with the votes they have (`exempt`).
 - A law can ask for the share in one part of the area only. A party that reaches it in any part
   takes part with its votes everywhere.
+- A law that divides the seats of every unit by itself can ask for the share in each unit by
+  itself. A party then takes part only in the units where it passes, and a unit seat that
+  does in place of the share must be won in that unit.
 - If no party passes, the run stops.
 - Without a threshold every party with a vote takes part. A law that is tried without its
   threshold runs in this way ([fit](fit.md)).
@@ -20,7 +23,8 @@ that does not pass keeps the unit seats it won, but gets no seat from the divisi
 ## In the code
 
 `wahlwerk.calc.compute_passing_share`, `wahlwerk.rules.ApplyThreshold` and, for a share in one part
-of the area, `wahlwerk.rules.ApplyThresholdPerPart`. A law without a threshold has
+of the area, `wahlwerk.rules.ApplyThresholdPerPart`, and for a share in every unit by itself
+`wahlwerk.rules.ApplyThresholdPerUnit`. A law without a threshold has
 `wahlwerk.rules.AdmitEveryParty`.
 
 ## In Germany

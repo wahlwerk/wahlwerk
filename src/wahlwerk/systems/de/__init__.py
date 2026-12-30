@@ -15,9 +15,12 @@ from wahlwerk.systems.de.bund import (
     BWAHLG_1993,
     BWAHLG_1998,
     BWAHLG_2008,
+    BWAHLG_2013,
+    BWAHLG_2020,
     BWAHLG_2024,
     GG_1949_ART_63,
     GG_1949_ART_67,
+    WAHLG_1949,
     WAHLG_1953,
 )
 from wahlwerk.systems.de.mv import LKWG_2011
@@ -42,6 +45,8 @@ __all__ = [
     "BWAHLG_1993",
     "BWAHLG_1998",
     "BWAHLG_2008",
+    "BWAHLG_2013",
+    "BWAHLG_2020",
     "BWAHLG_2024",
     "GG_1949_ART_63",
     "GG_1949_ART_67",
@@ -62,6 +67,7 @@ __all__ = [
     "VERF_2020_ART_51",
     "VERF_2020_ART_65",
     "VERF_2020_ART_78",
+    "WAHLG_1949",
     "WAHLG_1953",
 ]
 

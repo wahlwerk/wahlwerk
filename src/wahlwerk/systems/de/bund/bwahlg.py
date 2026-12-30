@@ -2,7 +2,8 @@
 
 The pages of this law, provision by provision, are ``docs/laws/de/bund/bwahlg.1956.md``,
 ``bwahlg.1964.md``, ``bwahlg.1985.md``, ``bwahlg.1990.md``, ``bwahlg.1993.md``,
-``bwahlg.1998.md``, ``bwahlg.2008.md`` and ``bwahlg.2024.md``.
+``bwahlg.1998.md``, ``bwahlg.2008.md``, ``bwahlg.2013.md``, ``bwahlg.2020.md`` and
+``bwahlg.2024.md``.
 
 From 1956 to 2008 the law has one shape: the seats are divided among the parties in the
 whole country, the Landeslisten of a party count as one list (Sec. 7), each list then gets
@@ -16,29 +17,35 @@ seats than its part keeps them, and the Bundestag grows by them. Where the versi
 - The threshold: 5 % of the valid Zweitstimmen of the whole country or three Wahlkreis
   seats. In 1990 the 5 % counted in the western or in the eastern part of the country.
 
+The law of 2013 ended the seats beyond the size without a balance. The 598 seats go to the
+Länder by their German population first, and each Land divides its own among the lists.
+What a party gets there, or its Wahlkreis seats where these are more, it has a claim to;
+the Bundestag is then raised until the division by the Zweitstimmen of the whole country
+gives every party that much. The law of 2020 made the claim smaller (a list is sure of the
+mean of its Wahlkreis seats and its seats by votes, rounded up) and lets three seats
+stand without a balance.
+
 The law of 2023 turned this round: the seats of a list go first to the winners of its
 Wahlkreise, in the order of their share of the Erststimmen, and a winner whom the list
 cannot cover gets no seat. The Bundestag has 630 seats and does not grow. The object of
 2024 is that law with the reading the Bundesverfassungsgericht gave the threshold on
 30 July 2024.
 
-No object stands for the versions of 2011, 2013 and 2020 (the elections of 2013, 2017 and
-2021). They divide the seats among the Länder by their population first, which no bundle
-holds yet, and raise the Bundestag in a way no step does.
+No object stands for the version of 2011, which the Bundesverfassungsgericht struck down
+before an election was held under it.
 
 Not modelled in any version: the Zweitstimmen of voters whose Erststimme elected a
 candidate without a Landesliste (Sec. 6 (1) S. 2, since 2023 Sec. 4 (2) S. 2 Nr. 1), which
 the tally cannot express; the further seat for a party with more than half of the votes
-and not more than half of the seats (Sec. 6 (3) from 1985, since 2023 Sec. 4 (4)), which
+and not more than half of the seats (Sec. 6 (3) from 1985, Sec. 6 (7) from 2013, since 2023
+Sec. 4 (4)), which
 has never applied; a list with fewer names than seats, which needs the nominations.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import date
 from fractions import Fraction
-from typing import Any
 
 from wahlwerk import calc
 from wahlwerk.engine import Phase
@@ -50,12 +57,17 @@ from wahlwerk.rules import (
     ApplyThreshold,
     ApplyThresholdPerPart,
     ApportionSeats,
+    ApportionSeatsPerUnit,
+    ApportionSeatsToUnits,
     ApportionToLists,
     CoverUnitSeatsPerList,
     DeductUnitSeatsPerList,
     ElectOnePerUnit,
     FormChamber,
+    Method,
+    RaiseUntilLeastSeats,
     SetChamberSize,
+    SetLeastSeatsPerList,
     SetSeatsToApportion,
     SumVotes,
 )
@@ -69,6 +81,8 @@ __all__ = [
     "BWAHLG_1993",
     "BWAHLG_1998",
     "BWAHLG_2008",
+    "BWAHLG_2013",
+    "BWAHLG_2020",
     "BWAHLG_2024",
 ]
 
@@ -109,6 +123,16 @@ VERSION_2008 = (
     "Bundeswahlgesetz in der Fassung der Bekanntmachung vom 23. Juli 1993 "
     "(BGBl. I S. 1288, 1594), geändert durch Artikel 1 des Gesetzes zur Änderung des Wahl- "
     "und Abgeordnetenrechts vom 17. März 2008 (BGBl. I S. 394)"
+)
+VERSION_2013 = (
+    "Bundeswahlgesetz in der Fassung der Bekanntmachung vom 23. Juli 1993 "
+    "(BGBl. I S. 1288, 1594), geändert durch das Zweiundzwanzigste Gesetz zur Änderung des "
+    "Bundeswahlgesetzes vom 3. Mai 2013 (BGBl. I S. 1082)"
+)
+VERSION_2020 = (
+    "Bundeswahlgesetz in der Fassung der Bekanntmachung vom 23. Juli 1993 "
+    "(BGBl. I S. 1288, 1594), geändert durch das Fünfundzwanzigste Gesetz zur Änderung des "
+    "Bundeswahlgesetzes vom 14. November 2020 (BGBl. I S. 2395)"
 )
 VERSION_2024 = (
     "Bundeswahlgesetz in der Fassung der Bekanntmachung vom 23. Juli 1993 "
@@ -153,7 +177,7 @@ def _qualify(provision: str) -> Phase:
     )
 
 
-def _allocate(method: Callable[..., Any], apportion: str, deduct: str) -> Phase:
+def _allocate(method: Method, apportion: str, deduct: str) -> Phase:
     """Give the phase that divides the seats as the law did from 1956 to 2008.
 
     Parameters
@@ -367,6 +391,104 @@ BWAHLG_2008 = Law(
     ),
 )
 """The BWahlG with a divisor and standard rounding, 598 seats. The election of 2009."""
+
+
+def _allocate_in_two_rounds(least: SetLeastSeatsPerList, number_ignored: int) -> Phase:
+    """Give the phase that divides the seats as the law did from 2013 to 2021.
+
+    Parameters
+    ----------
+    least : SetLeastSeatsPerList
+        The step that says what a list and a party are sure of after the first division.
+    number_ignored : int
+        The Wahlkreis seats beyond the seats by votes that the Bundestag is not raised for.
+
+    Returns
+    -------
+    Phase
+        The phase ``allocate``.
+    """
+    method = calc.compute_sainte_lague
+    return Phase(
+        "allocate",
+        (
+            # first division: the seats of the Bundestag to the Länder by their population
+            ApportionSeatsToUnits(
+                method=method, kind="population", level="land", provision="Sec. 6 (2) S. 1"
+            ),
+            # and in each Land its seats to the lists, by the Zweitstimmen there
+            ApportionSeatsPerUnit(
+                method=method,
+                section="zweitstimme",
+                level="land",
+                provision="Sec. 6 (1) S. 3, (2)",
+            ),
+            least,
+            # second division: more seats until every party has what it is sure of
+            RaiseUntilLeastSeats(
+                method=method,
+                section="zweitstimme",
+                level="land",
+                number_ignored=number_ignored,
+                provision="Sec. 6 (5), (6) S. 1",
+            ),
+            ApportionToLists(
+                method=method,
+                section="zweitstimme",
+                level="land",
+                keeps_held=True,
+                allows_short=number_ignored > 0,
+                provision="Sec. 6 (6) S. 2",
+            ),
+            DeductUnitSeatsPerList(level="land", provision="Sec. 6 (6) S. 3 to 5"),
+        ),
+    )
+
+
+BWAHLG_2013 = Law(
+    id="de.bund.bwahlg.2013",
+    title=TITLE,
+    body=BODY,
+    matter=ELECTION,
+    version=VERSION_2013,
+    source=f"{GAZETTE}/2013/bgbl1_2013_22.pdf",
+    in_force_from=date(2013, 5, 9),
+    in_force_until=date(2020, 11, 18),
+    inputs=(*ELECTION_INPUTS, LISTS),
+    protocol=(
+        Phase("frame", (SetChamberSize(seats=598, provision="Sec. 1 (1)"),)),
+        COUNT,
+        _qualify("Sec. 6 (3)"),
+        _allocate_in_two_rounds(
+            SetLeastSeatsPerList(level="land", provision="Sec. 6 (4), (5) S. 1"), 0
+        ),
+        FORM,
+    ),
+)
+"""The BWahlG with seats per Land and a balance for every Überhang. 2013 and 2017."""
+
+BWAHLG_2020 = Law(
+    id="de.bund.bwahlg.2020",
+    title=TITLE,
+    body=BODY,
+    matter=ELECTION,
+    version=VERSION_2020,
+    source=f"{GAZETTE}/2020/bgbl1_2020_52.pdf",
+    in_force_from=date(2020, 11, 19),
+    in_force_until=date(2023, 6, 13),
+    inputs=(*ELECTION_INPUTS, LISTS),
+    protocol=(
+        Phase("frame", (SetChamberSize(seats=598, provision="Sec. 1 (1)"),)),
+        COUNT,
+        _qualify("Sec. 6 (3)"),
+        _allocate_in_two_rounds(
+            SetLeastSeatsPerList(level="land", takes_mean=True, provision="Sec. 6 (5) S. 2, 3"),
+            3,
+        ),
+        FORM,
+    ),
+)
+"""The BWahlG with a smaller balance and three seats without one. The election of 2021."""
 
 BWAHLG_2024 = Law(
     id="de.bund.bwahlg.2024",

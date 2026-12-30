@@ -22,6 +22,7 @@ __all__ = [
     "Method",
     "OPTIONS",
     "OVERHANG",
+    "SEATS_LEAST",
     "SEATS_LIST",
     "SEATS_PER_LIST",
     "SEATS_TO_APPORTION",
@@ -92,6 +93,13 @@ HELD_PER_LIST = Fact(
     dict,
     "For every party the seats each of its lists has for certain: what it is owed, or the "
     "unit seats if these are more.",
+)
+
+SEATS_LEAST = Fact(
+    "seats_least",
+    dict,
+    "The seats each party has a claim to before the chamber is raised: what its lists are "
+    "owed by an earlier division, or the unit seats where these are more.",
 )
 
 WINNERS_WITHOUT_SEAT = Fact(

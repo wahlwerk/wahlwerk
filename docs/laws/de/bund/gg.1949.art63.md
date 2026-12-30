@@ -63,8 +63,8 @@ Art. 63 (3) (`tests/golden/de/bund/test_bundeskanzler.py`). The counts are from 
 Datenhandbuch of the Bundestag, recorded with their pages in
 `wahlwerk-data/divisions/de/bund/bundestag/`.
 
-The chamber of these runs is a number of seats typed into the test, because no electoral
-law of the Bund is built yet: the seats the Bundeswahlleiterin publishes for the election
-before the vote, without the members for Berlin.
+The chamber of each run is the one the election before the vote gives when it is run under
+the law of its day, without the members for Berlin. Its size must be the number of seats the
+Bundeswahlleiterin publishes for that election.
 
 Further ballots are tested on invented counts (`tests/systems/de/bund/test_gg.py`).

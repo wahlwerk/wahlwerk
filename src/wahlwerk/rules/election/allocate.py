@@ -11,7 +11,7 @@ from wahlwerk import calc
 from wahlwerk.engine import Loop, Rounds, Step
 from wahlwerk.errors import SeatsOutsideError, StepError, UnresolvedTieError
 from wahlwerk.facts import Fact
-from wahlwerk.model import Counts, Hierarchy, Lot, UnitResult
+from wahlwerk.model import Counts, Hierarchy, Lot, Tally, UnitResult
 from wahlwerk.rules.election.facts import (
     ENTITLEMENT,
     ENTITLEMENT_PER_LIST,
@@ -19,10 +19,12 @@ from wahlwerk.rules.election.facts import (
     LOT_ENTITLEMENT,
     LOTS,
     OVERHANG,
+    SEATS_LEAST,
     SEATS_LIST,
     SEATS_TO_APPORTION,
     SIZE_CHAMBER,
     SIZE_PER_UNIT,
+    TALLY,
     Method,
     count_seats,
     get_lot,
@@ -32,11 +34,13 @@ from wahlwerk.rules.shared import MANDATES_UNIT, SIZE_CAUCUS, get_counts_fact
 __all__ = [
     "ApportionSeats",
     "ApportionSeatsPerUnit",
+    "ApportionSeatsToUnits",
     "DeductUnitSeats",
     "RaiseByOverhang",
     "RaiseChamberSize",
     "RaiseInProportion",
     "RaiseToSeatsOutside",
+    "RaiseUntilLeastSeats",
     "RaiseUntilBalanced",
     "SetCaucusSizeFromAllVotes",
     "SetSeatsToApportion",
@@ -212,8 +216,8 @@ class ApportionSeatsPerUnit(Step):
     """Divide the seats of each unit among the eligible parties by their votes there.
 
     Every unit of ``level`` has its own seats and its own division; no vote counts in
-    another unit. The seats that independent winners and parties outside the division won
-    in a unit are taken off its seats first. A party then has a list in every unit it has
+    another unit. The seats that independent winners and parties outside the division of a
+    unit won in it are taken off its seats first. A party then has a list in every unit it has
     votes in, and what it is owed there is the entitlement of that list.
 
     Parameters
@@ -268,11 +272,12 @@ class ApportionSeatsPerUnit(Step):
                 f"in {sorted(counts.rows)}"
             )
         parties = set(counts.compute_column_totals())
-        # the seats won outside the division, by the unit they lie in
+        # the seats won outside the division of the unit they lie in
         outside = dict.fromkeys(sizes, 0)
         for winner in winners:
-            if winner.party not in parties:
-                outside[tree.get_ancestor(winner.unit, self.level)] += 1
+            unit = tree.get_ancestor(winner.unit, self.level)
+            if winner.party not in counts.rows[unit]:
+                outside[unit] += 1
         per_list: dict[str, dict[str | None, int]] = {party: {} for party in sorted(parties)}
         for unit in sorted(sizes):
             left = sizes[unit] - outside[unit]
@@ -296,6 +301,144 @@ class ApportionSeatsPerUnit(Step):
             "seats_to_apportion": sum(sizes.values()) - sum(outside.values()),
             "entitlement": {party: sum(lists.values()) for party, lists in per_list.items()},
             "entitlement_per_list": per_list,
+        }
+
+
+@dataclass(frozen=True, kw_only=True)
+class ApportionSeatsToUnits(Step):
+    """Divide the seats of the chamber among the units of ``level`` by a count of each.
+
+    The count is one the record holds beside the votes, e.g. the people who live in a unit.
+    Each unit then has seats of its own, which :class:`ApportionSeatsPerUnit` divides.
+
+    Parameters
+    ----------
+    method : callable
+        A formula of :mod:`wahlwerk.calc` that divides seats by numbers.
+    kind : str
+        The kind of count the seats are divided by, e.g. ``population``.
+    level : str
+        The level of the units that get seats, e.g. ``land``.
+    hierarchy : str
+        The hierarchy along which the level is reached.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If the record holds no count of ``kind``.
+    UnresolvedTieError
+        If the method cannot give the last seats without a draw. A lot between units cannot
+        be recorded yet.
+    """
+
+    method: Method
+    kind: str
+    level: str
+    hierarchy: str = "electoral"
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (TALLY, HIERARCHIES, SIZE_CHAMBER)
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (SIZE_PER_UNIT,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        tally = cast(Tally, facts["tally"])
+        tree = cast(dict[str, Hierarchy], facts["hierarchies"])[self.hierarchy]
+        numbers: dict[str, int] = {}
+        for row in tally.rows:
+            if row.kind == self.kind:
+                unit = tree.get_ancestor(row.unit, self.level)
+                numbers[unit] = numbers[unit] + row.count if unit in numbers else row.count
+        if not numbers:
+            raise StepError(
+                f"{self.name}: the record holds no count of kind {self.kind!r}, by which the "
+                f"seats are divided among the units of level {self.level!r}"
+            )
+        seats, tied = self.method(numbers, cast(int, facts["size_chamber"]))
+        if tied:
+            raise UnresolvedTieError(
+                f"{self.name}: {sorted(tied)} have the same claim to the last seats; a lot "
+                f"between units cannot be recorded yet"
+            )
+        return {"size_per_unit": seats}
+
+
+@dataclass(frozen=True, kw_only=True)
+class RaiseUntilLeastSeats(Step):
+    """Raise the seats to apportion until every party is owed the seats it has a claim to.
+
+    The seats are divided among the parties by their votes in the whole, first as many as
+    there are, then one more at a time. The first number at which no party is owed fewer
+    seats than an earlier division gave it, and all parties together fall short of their
+    least seats by no more than ``number_ignored``, is the one the chamber gets.
+
+    Parameters
+    ----------
+    method : callable
+        A formula of :mod:`wahlwerk.calc` that divides seats by votes.
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units the votes are summed to, e.g. ``land``.
+    number_ignored : int
+        The seats that all parties together may fall short of their least seats. A party
+        keeps such a seat as overhang.
+    provision : str or None
+        The provision of the law this step follows.
+
+    Raises
+    ------
+    StepError
+        If a party with a claim to seats has no votes in the division.
+    UnresolvedTieError
+        If the method cannot give the last seats of a size without a draw.
+    """
+
+    method: Method
+    section: str
+    level: str
+    number_ignored: int = 0
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (
+            get_counts_fact(self.section, self.level, "eligible party"),
+            SEATS_TO_APPORTION,
+            SIZE_CHAMBER,
+            ENTITLEMENT,
+            SEATS_LEAST,
+        )
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (SEATS_TO_APPORTION, SIZE_CHAMBER, ENTITLEMENT)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        votes = cast(Counts, facts[self.get_reads()[0].name]).compute_column_totals()
+        start = cast(int, facts["seats_to_apportion"])
+        owed = cast(dict[str, int], facts["entitlement"])
+        least = cast(dict[str, int], facts["seats_least"])
+        without = sorted(p for p in least if least[p] and (p not in votes or not votes[p]))
+        if without:
+            raise StepError(f"{self.name}: {without} have a claim to seats and no votes")
+        number = start
+        while True:
+            seats, tied = self.method(votes, number)
+            if tied:
+                raise UnresolvedTieError(
+                    f"{self.name}: {sorted(tied)} have the same claim to the last of {number} seats"
+                )
+            short = sum(max(least[party] - seats[party], 0) for party in least)
+            if short <= self.number_ignored and all(seats[p] >= owed[p] for p in owed):
+                break
+            number += 1
+        return {
+            "seats_to_apportion": number,
+            "size_chamber": cast(int, facts["size_chamber"]) + number - start,
+            "entitlement": seats,
         }
 
 

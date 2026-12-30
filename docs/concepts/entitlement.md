@@ -13,10 +13,16 @@ to, the excess is its overhang, and a law may raise the chamber to level it.
   the threshold does not keep the units it won, only those of independent winners do
   (`keeps_party_seats=False`).
 - The chamber has its size plus the overhang that is left.
+- A law can divide the seats twice. The first division, unit by unit, says what each party
+  is sure of: the seats of its lists there, or its unit seats where these are more. The chamber
+  is then raised until the second division, by the votes of the whole area, gives every party
+  that much. A law can make the claim smaller (the mean of the two numbers, rounded up) and
+  leave a number of unit seats out of the count, which then stay as overhang.
 
 ## In the code
 
-`wahlwerk.rules.SetSeatsToApportion`, `DeductUnitSeats`, `RaiseChamberSize` and three loops,
+`wahlwerk.rules.SetSeatsToApportion`, `DeductUnitSeats`, `RaiseChamberSize`, for the claim
+of a first division `SetLeastSeatsPerList` and `RaiseUntilLeastSeats`, and three loops,
 one for each way a law raises the chamber:
 
 | Loop | How the new size is found |
