@@ -9,7 +9,7 @@ from typing import ClassVar, cast
 
 from wahlwerk import calc
 from wahlwerk.engine import Loop, Rounds, Step
-from wahlwerk.errors import StepError
+from wahlwerk.errors import SeatsOutsideError, StepError
 from wahlwerk.facts import Fact
 from wahlwerk.model import Counts, Lot, UnitResult
 from wahlwerk.rules.election.facts import (
@@ -32,10 +32,18 @@ __all__ = [
     "RaiseByOverhang",
     "RaiseChamberSize",
     "RaiseInProportion",
+    "RaiseToSeatsOutside",
     "RaiseUntilBalanced",
     "SetCaucusSizeFromAllVotes",
     "SetSeatsToApportion",
 ]
+
+
+def _count_outside(facts: Mapping[str, object], eligible: Fact) -> int:
+    """The units won by independents and by parties that take no part in the division."""
+    winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
+    parties = cast(Counts, facts[eligible.name]).compute_column_totals()
+    return sum(1 for winner in winners if winner.party not in parties)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -56,8 +64,9 @@ class SetSeatsToApportion(Step):
 
     Raises
     ------
-    StepError
+    SeatsOutsideError
         If more unit seats stand outside the division than the chamber has seats.
+        :class:`RaiseToSeatsOutside` before this step makes room for them.
     """
 
     section: str
@@ -76,15 +85,53 @@ class SetSeatsToApportion(Step):
 
     def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
         size = cast(int, facts["size_chamber"])
-        winners = cast(tuple[UnitResult, ...], facts["mandates_unit"])
-        eligible = cast(Counts, facts[self.get_reads()[2].name]).compute_column_totals()
-        outside = sum(1 for winner in winners if winner.party not in eligible)
+        outside = _count_outside(facts, self.get_reads()[2])
         if outside > size:
-            raise StepError(
+            raise SeatsOutsideError(
                 f"{self.name}: {outside} unit seats stand outside the division, more than "
-                f"the {size} seats of the chamber"
+                f"the {size} seats of the chamber",
+                outside=outside,
+                size=size,
             )
         return {"seats_to_apportion": size - outside}
+
+
+@dataclass(frozen=True, kw_only=True)
+class RaiseToSeatsOutside(Step):
+    """Give the chamber at least as many seats as were won outside the division.
+
+    No law we know has this step. It is for a law that is run on the votes of another place,
+    where independent winners and parties below the threshold can win more units than the law
+    gives the chamber seats. They keep their seats, none are left to divide, and what the law
+    does about overhang goes on from there.
+
+    Parameters
+    ----------
+    section : str
+        The vote on the paper the step works on, e.g. ``zweitstimme``.
+    level : str
+        The level of the units the votes are summed to, e.g. ``land``.
+    provision : str or None
+        The provision of the law this step follows.
+    """
+
+    section: str
+    level: str
+    phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
+
+    def get_reads(self) -> tuple[Fact, ...]:
+        return (
+            SIZE_CHAMBER,
+            MANDATES_UNIT,
+            get_counts_fact(self.section, self.level, "eligible party"),
+        )
+
+    def get_writes(self) -> tuple[Fact, ...]:
+        return (SIZE_CHAMBER,)
+
+    def apply(self, facts: Mapping[str, object]) -> Mapping[str, object]:
+        size = cast(int, facts["size_chamber"])
+        return {"size_chamber": max(size, _count_outside(facts, self.get_reads()[2]))}
 
 
 @dataclass(frozen=True, kw_only=True)

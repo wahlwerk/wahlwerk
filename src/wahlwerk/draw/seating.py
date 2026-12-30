@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from wahlwerk.errors import InputError
 
@@ -66,6 +67,12 @@ the same, so that chambers of different countries stand side by side on one floo
 
 _ARC_STEPS = 48
 """Of how many straight pieces half a turn in a line of a majority is made."""
+
+_FAR = 100.0
+"""A length beyond every chamber, up to which a midline is drawn before it is cut."""
+
+_SAME = 1e-9
+"""Two numbers that differ by less are the same place."""
 
 
 @dataclass(frozen=True)
@@ -234,187 +241,218 @@ def _get_distance(point: Point, start: Point, end: Point) -> float:
 
 
 @dataclass(frozen=True)
-class _Gap:
-    """The free room in a ring between the last seat before a line and the first one after it.
+class _Floor:
+    """Where the seats of rings stand: between two radii, above the height ``base``.
 
-    All turns are counted from the straight cut. ``half`` is how far the line can leave the
-    middle and still keep its distance from both seats.
+    The rings bend above the height ``lift``. Below it they are the legs of a horseshoe.
     """
 
-    ring: float
-    last: float
-    first: float
-    half: float
+    inner: float
+    outer: float
+    lift: float = 0.0
+    base: float = -math.inf
 
-    def get_corner(self, share: float) -> Point:
-        """A place in the gap, from -1 to 1 with the middle at 0."""
-        turn = (self.last + self.first) / 2 + share * self.half
-        return self.ring * math.sin(turn), self.ring * math.cos(turn)
+    def get_away(self, point: Point) -> float:
+        """How far a point is from the middle, along the rings."""
+        return math.hypot(point[0], self._get_rise(point))
 
-    def is_passed(self, start: Point, end: Point, distance: float) -> bool:
-        """Whether a straight piece runs through the gap and keeps its distance."""
-        # where the piece meets the ring, near enough: its radius grows evenly
-        inner, outer = math.hypot(*start), math.hypot(*end)
-        part = (self.ring - inner) / (outer - inner)
-        x, y = (start[at] + part * (end[at] - start[at]) for at in (0, 1))
-        if not self.last < math.atan2(x, y) < self.first:
-            return False
+    def _get_rise(self, point: Point) -> float:
+        # a full circle has no base and no legs
+        rise = point[1] - self.lift
+        return rise if self.base == -math.inf else max(rise, 0.0)
+
+    def clip(self, start: Point, end: Point) -> list[tuple[Point, Point]]:
+        """The parts of a straight piece that lie on the floor."""
+        x, y = start[0], start[1] - self.lift
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        parts = {0.0, 1.0}
+        if dy:
+            parts |= {-y / dy, (self.base - start[1]) / dy} - {-math.inf, math.inf}
+        for radius in (self.inner, self.outer):
+            if dx:
+                parts |= {(side * radius - x) / dx for side in (-1, 1)}
+            square, half = dx * dx + dy * dy, x * dx + y * dy
+            root = half * half - square * (x * x + y * y - radius * radius)
+            if square and root >= 0:
+                parts |= {(-half + side * math.sqrt(root)) / square for side in (-1, 1)}
+        ways = sorted(part for part in parts if 0 <= part <= 1)
+
+        def at(part: float) -> Point:
+            return start[0] + part * dx, start[1] + part * dy
+
+        def is_inside(point: Point) -> bool:
+            return self.inner < self.get_away(point) < self.outer and point[1] > self.base
+
+        kept: list[tuple[float, float]] = []
+        for begin, stop in pairwise(ways):
+            if is_inside(at((begin + stop) / 2)):
+                if kept and kept[-1][1] == begin:
+                    begin = kept.pop()[0]
+                kept.append((begin, stop))
+        return [(at(begin), at(stop)) for begin, stop in kept]
+
+
+def _get_midline(
+    one: Point, other: Point, seats: Sequence[Point], reach: float
+) -> tuple[Point, Point] | None:
+    """The part of the midline between two seats at which no other seat is nearer than these two.
+
+    It is followed up to ``reach`` from its middle.
+    """
+    x, y = (one[0] + other[0]) / 2, (one[1] + other[1]) / 2
+    # along the midline, at a right angle to the way from seat to seat
+    dx, dy = one[1] - other[1], other[0] - one[0]
+    last = reach / math.hypot(dx, dy)
+    first = -last
+    for seat in seats:
+        # nearer to `one` than to `seat`: slope * part <= room
+        slope = 2 * (dx * (seat[0] - one[0]) + dy * (seat[1] - one[1]))
+        room = (x - seat[0]) ** 2 + (y - seat[1]) ** 2 - (x - one[0]) ** 2 - (y - one[1]) ** 2
+        if abs(slope) < _SAME:
+            if room < -_SAME:
+                return None
+        elif slope > 0:
+            last = min(last, room / slope)
+        else:
+            first = max(first, room / slope)
+        if last - first < _SAME:
+            return None
+    return (x + first * dx, y + first * dy), (x + last * dx, y + last * dy)
+
+
+def _join(pieces: Sequence[tuple[Point, Point]]) -> list[list[Point]]:
+    """Put pieces that meet at their ends together to lines."""
+    left = list(pieces)
+    lines = []
+    while left:
+        line = list(left.pop())
+        is_growing = True
+        while is_growing:
+            is_growing = False
+            for at, (start, end) in enumerate(left):
+                for here, there in ((start, end), (end, start)):
+                    if math.dist(line[-1], here) < 10 * _SAME:
+                        line.append(there)
+                    elif math.dist(line[0], here) < 10 * _SAME:
+                        line.insert(0, there)
+                    else:
+                        continue
+                    is_growing = True
+                    break
+                if is_growing:
+                    del left[at]
+                    break
+        lines.append(line)
+    return lines
+
+
+def _cross(one: tuple[Point, Point], other: tuple[Point, Point]) -> Point | None:
+    """Where two straight lines meet, however far they have to be drawn on."""
+    (ax, ay), (bx, by) = one
+    (cx, cy), (dx, dy) = other
+    turn = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
+    if abs(turn) < 1e-3 * math.dist(*one) * math.dist(*other):
+        return None
+    part = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / turn
+    return ax + part * (bx - ax), ay + part * (by - ay)
+
+
+def _drop_short_pieces(line: Sequence[Point], seats: Sequence[Point], radius: float) -> list[Point]:
+    """The line without the midlines it does not need.
+
+    Where the midlines before and after a piece meet without coming nearer to a seat than an
+    eighth of its radius, the line turns from the one to the other there. So it has fewer turns,
+    and every piece still lies on a midline. The shortest piece goes first. Two midlines that are
+    almost the same become one.
+    """
+    room = 1.12 * radius
+
+    def is_free(*corners: Point) -> bool:
         return all(
-            _get_distance((self.ring * math.sin(turn), self.ring * math.cos(turn)), start, end)
-            >= distance
-            for turn in (self.last, self.first)
+            _get_distance(seat, *piece) >= room for seat in seats for piece in pairwise(corners)
         )
 
-
-def _pass_between(one: _Gap, other: _Gap, distance: float) -> list[Point]:
-    """The corners on the way from the middle of a gap to that of the next, between two rings.
-
-    The line leaves each ring straight and runs slanted between the two seats that face each
-    other. Where the next gap lies too far aside for that, it follows the rings halfway between
-    them.
-    """
-    begin, end = ((its.last + its.first) / 2 for its in (one, other))
-
-    def place(turn: float, ring: float) -> Point:
-        return ring * math.sin(turn), ring * math.cos(turn)
-
-    seats = [place(turn, its.ring) for its in (one, other) for turn in (its.last, its.first)]
-    # as steep as the seats allow, so that it looks like a bend and not like a step
-    for part in (0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45):
-        away = part * (other.ring - one.ring)
-        slanted = [place(begin, one.ring + away), place(end, other.ring - away)]
-        if all(_get_distance(seat, *slanted) >= 0.94 * distance for seat in seats):
-            return slanted
-    parts = max(1, math.ceil(abs(end - begin) / 0.1))
-    halfway = (one.ring + other.ring) / 2
-    return [place(begin + (end - begin) * part / parts, halfway) for part in range(parts + 1)]
-
-
-def _drop_flat_corners(corners: Sequence[Point], limit: float) -> list[Point]:
-    """The line without the corners at which it hardly bends.
-
-    A corner goes when it lies nearer than `limit` to the straight line between its neighbours.
-    The flattest one goes first, and the two ends stay.
-    """
-    kept = list(corners)
-    while len(kept) > 2:
-        bends = [
-            _get_distance(kept[at], kept[at - 1], kept[at + 1]) for at in range(1, len(kept) - 1)
-        ]
-        flattest = min(range(len(bends)), key=bends.__getitem__)
-        if bends[flattest] >= limit:
-            break
-        del kept[flattest + 1]
+    kept = list(line)
+    is_shorter = True
+    while is_shorter:
+        is_shorter = False
+        lengths = sorted((math.dist(kept[at], kept[at + 1]), at) for at in range(1, len(kept) - 2))
+        for _, at in lengths:
+            corner = _cross((kept[at - 1], kept[at]), (kept[at + 1], kept[at + 2]))
+            if (
+                corner is not None
+                and math.dist(corner, kept[at]) < 4 * radius
+                and is_free(kept[at - 1], corner, kept[at + 2])
+            ):
+                kept[at : at + 2] = [corner]
+                is_shorter = True
+                break
+    for at in range(len(kept) - 2, 0, -1):
+        start, corner, end = kept[at - 1 : at + 2]
+        if _get_distance(corner, start, end) < radius / 4 and is_free(start, end):
+            del kept[at]
     return kept
 
 
-def _find_line(gaps: Sequence[_Gap], distance: float) -> list[Point]:
-    """The line through all gaps with the fewest bends, near the middle of each gap.
+def _find_border(
+    before: Sequence[Point], after: Sequence[Point], floor: _Floor, radius: float
+) -> list[list[Point]]:
+    """The line between two groups of seats, as far from the one as from the other.
 
-    Every way from gap to gap is tried, straight through as many of them as it can. A bend costs
-    1, and leaving the middle of a gap up to 0.6.
-    """
-    shares = (0.0, -0.5, 0.5, -1.0, 1.0)
-    # the best way to each place: its cost, and the corners up to there
-    ways: list[list[tuple[float, list[Point]]]] = []
-    for at, gap in enumerate(gaps):
-        here: list[tuple[float, list[Point]]] = []
-        for share in shares:
-            corner = gap.get_corner(share)
-            aside = 0.6 * share**2
-            found = [] if at else [(aside, [corner])]
-            for since in range(at):
-                for cost, corners in ways[since]:
-                    if all(
-                        its.is_passed(corners[-1], corner, distance) for its in gaps[since : at + 1]
-                    ):
-                        found.append((cost + 1 + aside, [*corners, corner]))
-            if at and not share:
-                # where the next gap lies half a seat aside, the line turns between the two rings
-                # and runs across the middle between the two seats that face each other
-                cost, corners = ways[at - 1][0]
-                found.append(
-                    (cost + 3, [*corners, *_pass_between(gaps[at - 1], gap, distance), corner])
-                )
-            if found:
-                here.append(min(found, key=lambda its: its[0]))
-        ways.append(here)
-    return min(ways[-1], key=lambda its: its[0])[1]
-
-
-def _cut_rings(
-    before: Sequence[tuple[float, float]], after: Sequence[tuple[float, float]]
-) -> list[tuple[float, float]]:
-    """A line across the rings, from the inside out, that touches no seat.
-
-    The seats of two rings do not stand behind each other, so the gap between the last seat
-    before the line and the first one after it lies elsewhere on each ring. The line goes through
-    all these gaps with as few bends as it can.
+    Every piece of it lies on the midline between two seats, one of each group. Where that
+    midline meets the next one, the line turns into it.
 
     Parameters
     ----------
-    before, after : sequence of (float, float)
-        Turn and radius of the seats on each side, in the order of the seats, which is that
-        of the turn.
+    before, after : sequence of Point
+        The seats of each group.
+    floor : _Floor
+        Where the seats stand. The line ends at its edge.
+    radius : float
+        The radius of a seat.
 
     Returns
     -------
-    list of (float, float)
-        Turn and radius of the corners of the line.
+    list of list of Point
+        The line, from the inside out, or its parts where it runs in several.
     """
-    radii = sorted({at for _, at in (*before, *after)})
-    size = min(_LARGEST_SEAT, _SEAT * (1 - _INNER) / len(radii))
-    distance = 1.15 * size / 2
-    straight = (before[-1][0] + after[0][0]) / 2
-    gaps = []
-    for ring in radii:
-        # where a ring has no seat on one side, the gap reaches a seat beyond the straight cut
-        room = size / _SEAT / ring
-        last = max((turn for turn, at in before if at == ring), default=None)
-        first = min((turn for turn, at in after if at == ring), default=None)
-        if last is None:
-            last = min(straight, min(turn for turn, at in after if at == ring)) - room
-        if first is None:
-            first = max(straight, last) + room
-        half = max(0.0, (first - last) / 2 - distance / ring)
-        gaps.append(_Gap(ring, last - straight, first - straight, half))
-    corners = _find_line(gaps, distance)
-    # on beyond the first and the last ring
-    if len(corners) == 1:
-        (x, y) = corners[0]
-        corners = [(x * part, y * part) for part in (1 - 0.01, 1 + 0.01)]
-    ends = []
-    for (x, y), (other_x, other_y), length, gap in (
-        (corners[0], corners[1], -size, gaps[0]),
-        (corners[-1], corners[-2], size / 2, gaps[-1]),
-    ):
-        away = abs(length) / math.dist((x, y), (other_x, other_y))
-        end = x + away * (x - other_x), y + away * (y - other_y)
-        seats = [
-            (gap.ring * math.sin(turn), gap.ring * math.cos(turn)) for turn in (gap.last, gap.first)
+    # in a chamber of many seats only near ones share a midline
+    spacing = 2 * radius / _SEAT
+    reach = 2.2 * spacing if len(before) + len(after) > 100 else _FAR
+    pieces = []
+    for one in before:
+        facing = [seat for seat in after if math.dist(one, seat) < reach]
+        if not facing:
+            continue
+        around = [
+            seat for seat in (*before, *after) if seat != one and math.dist(one, seat) < reach
         ]
-        if any(_get_distance(seat, (x, y), end) < distance for seat in seats):
-            # no room to go on slanted
-            part = 1 + length / gap.ring
-            end = x * part, y * part
-        ends.append(end)
-    line = _drop_flat_corners([ends[0], *corners, ends[1]], 0.12 * distance)
-    return [(straight + math.atan2(x, y), math.hypot(x, y)) for x, y in line]
+        for other in facing:
+            piece = _get_midline(one, other, [seat for seat in around if seat != other], reach)
+            if piece:
+                pieces += floor.clip(*piece)
+    lines = []
+    for line in _join(pieces):
+        if floor.get_away(line[0]) > floor.get_away(line[-1]):
+            line.reverse()
+        near = [
+            seat
+            for seat in (*before, *after)
+            if min(math.dist(seat, at) for at in line) < 8 * radius
+        ]
+        lines.append(_drop_short_pieces(line, near, radius))
+    return lines
 
 
-def _mark_arc(placed: Sequence[tuple[float, float]], number: int, lift: float = 0.0) -> Mark:
-    """The line behind a seat of a half circle, whose seats are given by angle and radius.
+def _mark_arc(centres: Sequence[Point], number: int, floor: _Floor, radius: float) -> Mark:
+    """The line behind a seat of a chamber of half rings.
 
     Its label stands at its end, or on top: far down on a side there is no room beside the seats.
     """
-    turned = [(-angle, at) for angle, at in placed]
-    points = tuple(
-        (at * math.cos(turn), -at * math.sin(turn) + lift)
-        for turn, at in _cut_rings(turned[:number], turned[number:])
-    )
-    x, y = points[-1]
-    is_high = y - lift > 0.9 * math.hypot(x, y - lift)
-    return Mark(points, points[-1] if is_high else (0.0, max(at for _, at in placed) + lift))
+    (points,) = _find_border(centres[:number], centres[number:], floor, radius)
+    x, y = points[-1][0], points[-1][1] - floor.lift
+    is_high = y > 0.9 * math.hypot(x, y)
+    return Mark(tuple(points), points[-1] if is_high else (0.0, floor.outer + floor.lift))
 
 
 def compute_semicircle(seats: int) -> SeatLayout:
@@ -425,15 +463,18 @@ def compute_semicircle(seats: int) -> SeatLayout:
     placed = _place_arc(_spread(_compute_capacities(rings, math.pi), seats))
     radius = min(_SEAT * spacing, _LARGEST_SEAT) / 2
 
-    def cut(number: int) -> Mark:
-        return _mark_arc(placed, number)
-
+    centres = tuple((at * math.cos(angle), at * math.sin(angle)) for angle, at in placed)
     radii = sorted({at for _, at in placed}) or [1.0]
+    floor = _Floor(radii[0] - 2 * radius, 1 + radius, base=-radius)
+
+    def cut(number: int) -> Mark:
+        return _mark_arc(centres, number, floor, radius)
+
     middle, depth = _compute_band(radii, radius)
     return SeatLayout(
         bands=(((-middle, 0.0, 0.0), (middle, 0.0, middle)),),
         band_depth=depth,
-        centres=tuple((at * math.cos(angle), at * math.sin(angle)) for angle, at in placed),
+        centres=centres,
         seat_radius=radius,
         guides=tuple(((-at, 0.0, 0.0), (at, 0.0, at)) for at in radii),
         hub=(0.0, 0.0),
@@ -473,16 +514,10 @@ def compute_horseshoe(seats: int) -> SeatLayout:
         *right,
     )
     inner, outer = radii[0] - 2 * radius, 1 + radius
-    top = (0.0, outer + lift)
+    floor = _Floor(inner, outer, lift, -radius)
 
     def cut(number: int) -> Mark:
-        first, last = len(left), len(left) + len(arc)
-        if first < number < last:
-            return _mark_arc(arc, number - first, lift)
-        here, there = centres[number - 1], centres[number]
-        if not arc and here[0] < 0 < there[0]:  # a chamber of legs alone
-            return Mark(((0.0, lift + inner), top), top)
-        return Mark(_cut_bench(here, there, spacing, inner, outer), top)
+        return _mark_arc(centres, number, floor, radius)
 
     middle, depth = _compute_band(radii, radius)
     return SeatLayout(
@@ -527,19 +562,22 @@ def compute_circle(seats: int) -> SeatLayout:
     placed.sort()
     radius = min(_SEAT * spacing, _LARGEST_SEAT) / 2
     radii = sorted({at for _, at in placed}) or [1.0]
+    centres = tuple((-at * math.sin(angle), -at * math.cos(angle)) for angle, at in placed)
+    floor = _Floor(radii[0] - 2 * radius, 1 + radius)
 
     def cut(number: int) -> Mark:
         # a ring has two borders: this one, and the place where the order begins. The line goes
         # in here, around the floor in front of the seats, and out again there
-        inwards = _cut_rings(placed[:number], placed[number:])[::-1]
-        begin, end = inwards[-1]
-        floor = min(end, radii[0] - 2 * radius)
-        parts = 2 * _ARC_STEPS
-        around = [(begin * (1 - part / parts), floor) for part in range(1, parts + 1)]
-        points = tuple(
-            (-at * math.sin(angle), -at * math.cos(angle))
-            for angle, at in (*inwards, *around, (0.0, 1 + radius))
-        )
+        lines = _find_border(centres[:number], centres[number:], floor, radius)
+        if len(lines) == 1:  # around a few seats at the edge
+            points = tuple(lines[0])
+        else:
+            here, there = sorted(lines, key=lambda line: line[-1][1], reverse=True)
+            begin = (math.pi - math.atan2(here[0][0], here[0][1])) % (2 * math.pi)
+            parts = 2 * _ARC_STEPS
+            turns = [begin * (1 - part / parts) for part in range(1, parts)]
+            around = [(-floor.inner * math.sin(at), -floor.inner * math.cos(at)) for at in turns]
+            points = (*reversed(here), *around, *there)
         x, y = points[0]
         return Mark(points, points[0] if y > 0.9 * math.hypot(x, y) else (0.0, 1 + radius))
 
@@ -547,7 +585,7 @@ def compute_circle(seats: int) -> SeatLayout:
     return SeatLayout(
         bands=(((0.0, -middle, 0.0), (0.0, middle, middle), (0.0, -middle, middle)),),
         band_depth=depth,
-        centres=tuple((-at * math.sin(angle), -at * math.cos(angle)) for angle, at in placed),
+        centres=centres,
         seat_radius=radius,
         guides=tuple(((-at, 0.0, 0.0), (at, 0.0, at), (-at, 0.0, at)) for at in radii),
         hub=(0.0, 0.0),

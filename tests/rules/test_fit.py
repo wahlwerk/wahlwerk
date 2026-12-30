@@ -7,7 +7,8 @@ from typing import Any, cast
 import pytest
 
 from wahlwerk import run_protocol
-from wahlwerk.errors import InputError
+from wahlwerk.engine import Phase
+from wahlwerk.errors import InputError, SeatsOutsideError
 from wahlwerk.facts import Fact
 from wahlwerk.model import INVALID, VOTES, Chamber, Hierarchy, Tally, TallyRow
 from wahlwerk.rules import (
@@ -24,11 +25,14 @@ from wahlwerk.rules import (
     ElectNobodyPerUnit,
     ElectOnePerUnit,
     FormChamber,
+    RaiseToSeatsOutside,
     SetChamberSize,
     SetChamberSizeByUnits,
+    SetSeatsToApportion,
     SumCastVotes,
     SumVotes,
     fit_inputs,
+    fit_protocol,
     get_ballot,
 )
 
@@ -143,3 +147,17 @@ def test_every_party_with_a_vote_is_admitted() -> None:
     trace = run_protocol((count, AdmitEveryParty(section="party", level="whole")), inputs)
     counts = cast(Any, trace.get_fact("party per whole and eligible party"))
     assert counts.rows == {"all": {"red": 27, "blue": 3}}
+
+
+def test_a_chamber_begins_with_the_seats_won_outside_the_division() -> None:
+    share = SetSeatsToApportion(section="paper", level="land")
+    protocol = (SetChamberSize(seats=2), Phase("allocate", (share,)))
+    error = SeatsOutsideError("too many", outside=5, size=2)
+    fitted, assumed = fit_protocol(protocol, error)
+    assert assumed == Assumption("size", "2", "5")
+    assert fitted == (
+        SetChamberSize(seats=2),
+        Phase("allocate", (RaiseToSeatsOutside(section="paper", level="land"), share)),
+    )
+    with pytest.raises(InputError, match="no step of the protocol sets the seats to divide"):
+        fit_protocol((SetChamberSize(seats=2),), error)

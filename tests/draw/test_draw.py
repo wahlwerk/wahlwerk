@@ -182,13 +182,24 @@ def test_a_semicircle_and_opposing_benches_stand_on_one_floor() -> None:
     assert len({_get_fixed(svg) for svg in drawings}) == 1
 
 
-@pytest.mark.parametrize("seats", [83, 97, 147, 159, 204, 650])
-def test_the_line_of_a_majority_has_few_bends(seats: int) -> None:
-    layout = compute_seat_layout(seats, "semicircle")
-    points, rings = layout.cut(seats // 2 + 1).points, len(layout.guides)
-    # one bend for each ring, and two more where the line crosses between two seats that face
-    # each other
-    assert len(points) - 2 <= rings + 2
+@pytest.mark.parametrize("plan", ["semicircle", "horseshoe", "circle"])
+@pytest.mark.parametrize("seats", [7, 83, 97, 147, 159, 204, 650])
+def test_the_line_of_a_majority_follows_the_midlines_between_seats(plan: str, seats: int) -> None:
+    layout = compute_seat_layout(seats, plan)
+    number, radius = seats // 2 + 1, layout.seat_radius
+    points = layout.cut(number).points
+    # two midlines that are almost the same are drawn as one
+    slack = radius / 2
+    if plan == "circle":  # it goes on around the floor, and out again at the bottom
+        inner = min(math.hypot(*seat) for seat in layout.centres)
+        points = points[: next(n for n, at in enumerate(points) if math.hypot(*at) < inner)]
+    for start, end in pairwise(points):
+        middle = (start[0] + end[0]) / 2, (start[1] + end[1]) / 2
+        before = min(math.dist(middle, seat) for seat in layout.centres[:number])
+        after = min(math.dist(middle, seat) for seat in layout.centres[number:])
+        assert before == pytest.approx(after, abs=slack)
+    # at most into the midline and out of it again on every ring
+    assert len(points) - 2 <= 2 * len(layout.guides)
 
 
 def test_a_government_sits_opposite_the_others() -> None:

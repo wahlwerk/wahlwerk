@@ -12,14 +12,15 @@ from dataclasses import dataclass, replace
 from typing import cast
 
 from wahlwerk.engine import Loop, Phase, Step
-from wahlwerk.errors import InputError
+from wahlwerk.errors import InputError, SeatsOutsideError
 from wahlwerk.facts import Fact
 from wahlwerk.model import INVALID, Hierarchy, ListsPerUnit, Tally, TallyRow
+from wahlwerk.rules.election.allocate import RaiseToSeatsOutside, SetSeatsToApportion
 from wahlwerk.rules.election.count import SumCastVotes, SumCastVotesPerUnit, SumVotes
 from wahlwerk.rules.election.facts import HIERARCHIES, LISTS, TALLY
 from wahlwerk.rules.election.qualify import ElectOnePerUnit
 
-__all__ = ["Assumption", "Ballot", "fit_inputs", "get_ballot"]
+__all__ = ["Assumption", "Ballot", "fit_inputs", "fit_protocol", "get_ballot"]
 
 
 @dataclass(frozen=True)
@@ -51,11 +52,13 @@ class Assumption:
     kind : str
         ``vote`` for a section of the paper, ``unit`` for the units that elect one person each,
         ``whole`` for a level that is missing, so that the whole counts as one unit of it, and
-        ``invalid`` for invalid votes that are not on record, so that none are counted.
+        ``invalid`` for invalid votes that are not on record, so that none are counted, and
+        ``size`` for a chamber too small for the seats won outside the division.
     asked : str
-        The name in the law.
+        The name in the law; for ``size`` its number of seats.
     used : str or None
-        The name in the votes that stands in for it, ``None`` if nothing does.
+        The name in the votes that stands in for it, ``None`` if nothing does; for ``size`` the
+        number of seats the chamber begins with.
     """
 
     kind: str
@@ -137,6 +140,54 @@ def fit_inputs(
             *(ListsPerUnit(level=level, parties=frozenset()) for level in whole),
         )
     return fitted, assumed
+
+
+def fit_protocol(
+    protocol: Sequence[Step | Phase], error: SeatsOutsideError
+) -> tuple[tuple[Step | Phase, ...], Assumption]:
+    """The protocol with room for the seats won outside the division.
+
+    A law can be run on votes under which more units are won by independents and by parties below
+    the threshold than it gives the chamber seats. It has no rule for that. This one lets the
+    chamber begin with as many seats as were won there.
+
+    Parameters
+    ----------
+    protocol : Sequence of Step or Phase
+        The protocol that stopped.
+    error : SeatsOutsideError
+        What it stopped with.
+
+    Returns
+    -------
+    tuple of (tuple of Step or Phase, Assumption)
+        The protocol to run instead, and what it assumes.
+
+    Raises
+    ------
+    InputError
+        If the protocol has no step that sets the seats to divide.
+    """
+
+    def fit(steps: Sequence[Step | Phase]) -> Iterator[Step | Phase]:
+        for part in steps:
+            if isinstance(part, Phase):
+                yield replace(part, steps=tuple(cast("Iterator[Step]", fit(part.steps))))
+                continue
+            step = next(
+                (its for its in _iterate_steps([part]) if isinstance(its, SetSeatsToApportion)),
+                None,
+            )
+            if step is not None:
+                added.append(RaiseToSeatsOutside(section=step.section, level=step.level))
+                yield added[-1]
+            yield part
+
+    added: list[Step] = []
+    fitted = tuple(fit(protocol))
+    if not added:
+        raise InputError("no step of the protocol sets the seats to divide")
+    return fitted, Assumption("size", str(error.size), str(error.outside))
 
 
 def _add_sections(

@@ -15,6 +15,7 @@ __all__ = [
     "InputError",
     "LawError",
     "MissingFactError",
+    "SeatsOutsideError",
     "StepError",
     "UnresolvedTieError",
     "WahlwerkError",
@@ -48,6 +49,15 @@ class MissingFactError(LawError):
 
 class StepError(WahlwerkError):
     """A step could not do its work on the facts it was given."""
+
+
+class SeatsOutsideError(StepError):
+    """More seats were won outside the division than the chamber has."""
+
+    def __init__(self, message: str, *, outside: int, size: int) -> None:
+        super().__init__(message)
+        self.outside = outside
+        self.size = size
 
 
 class UnresolvedTieError(StepError):

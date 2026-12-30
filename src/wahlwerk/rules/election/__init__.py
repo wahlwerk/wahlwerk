@@ -21,6 +21,7 @@ from wahlwerk.rules.election.allocate import (
     RaiseByOverhang,
     RaiseChamberSize,
     RaiseInProportion,
+    RaiseToSeatsOutside,
     RaiseUntilBalanced,
     SetCaucusSizeFromAllVotes,
     SetSeatsToApportion,
@@ -56,6 +57,7 @@ from wahlwerk.rules.election.fit import (
     Assumption,
     Ballot,
     fit_inputs,
+    fit_protocol,
     get_ballot,
 )
 from wahlwerk.rules.election.form import (
@@ -87,6 +89,7 @@ __all__ = [
     "ElectNobodyPerUnit",
     "SetChamberSizeByUnits",
     "fit_inputs",
+    "fit_protocol",
     "get_ballot",
     "ApplyThreshold",
     "ApplyThresholdPerPart",
@@ -112,6 +115,7 @@ __all__ = [
     "RaiseByOverhang",
     "RaiseChamberSize",
     "RaiseInProportion",
+    "RaiseToSeatsOutside",
     "RaiseUntilBalanced",
     "SEATS_LIST",
     "SEATS_PER_LIST",

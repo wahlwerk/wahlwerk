@@ -33,9 +33,9 @@ draw_chamber(chamber, plan="opposing_benches", side_left=["cdu", "spd"])
 `side_left` names parties that sit together on the left of the chair, such as those of a
 majority; the others follow. With `majority` a line is drawn after the seat that completes it, so
 both together show how far a majority reaches. The line runs through the gaps and touches no seat, so
-of every seat it is plain on which side it is. It goes straight through as many rings as it can and
-bends only where the next gap lies too far aside, near the middle between the two seats that face each
-other there. In a circle it also runs around the free floor and out at the bottom, because a ring is parted only by two
+of every seat it is plain on which side it is. Each piece of it lies on the midline between two seats,
+one from each side, and where that midline meets the next one the line turns into it. A midline that it
+can do without is left out, and two that are almost the same are drawn as one. In a circle it also runs around the free floor and out at the bottom, because a ring is parted only by two
 borders. On opposing benches the parties of `side_left` have
 the left bench for themselves, and then the two sides can differ in length. Without it each has one
 half of the seats.

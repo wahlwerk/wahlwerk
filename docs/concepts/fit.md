@@ -19,7 +19,9 @@ differently, and parties might have stood differently.
 - Where a law measures by all votes cast and the invalid ones are not on record, none are
   counted.
 - The law is not changed. Its number of seats stays too, although it was set for another
-  place. Where that number cannot hold the seats won, the run stops and says so.
+  place. Independents and parties below the threshold can win more units there than the law gives
+  the chamber seats. No law has a rule for that, so the chamber begins with as many seats as they
+  won, none are left to divide, and the rules on overhang go on from there.
 
 ## A rule that is left out
 
@@ -32,7 +34,8 @@ left out, because the steps after them have nothing to work with.
 
 `wahlwerk.rules.get_ballot` reads from a law what is voted on under it, and
 `wahlwerk.rules.fit_inputs` gives the inputs of an election the form a protocol asks for,
-together with the list of every `Assumption`. The step that takes the place of another one comes
+together with the list of every `Assumption`. A run that stops with `SeatsOutsideError` is
+fitted by `wahlwerk.rules.fit_protocol`, which adds the step `RaiseToSeatsOutside`. The step that takes the place of another one comes
 from `Step.get_stand_in`: `AdmitEveryParty` for a threshold, `ElectNobodyPerUnit` for
 `ElectOnePerUnit`. The tests are in `tests/rules/test_fit.py`.
 
