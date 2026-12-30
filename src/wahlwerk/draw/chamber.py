@@ -47,6 +47,12 @@ UNKNOWN = "no party"
 Group = tuple[str | None, int, Tone]
 """A party, its seats and its colour."""
 
+MARK_REACH = 0.8
+"""How far the line of a majority reaches beyond its ends, in radii of a seat."""
+
+MARK_BEND = 0.4
+"""The radius of the corners of that line, in radii of a seat."""
+
 TOTAL_SIZE = 0.6
 """Font size of the number of seats, as a fraction of the room around it."""
 
@@ -120,6 +126,52 @@ def _get_path(guide: Guide, scale: float, at: Callable[[Point], Point]) -> str:
         bend = format_number(abs(radius) * scale)
         turn = f"A{bend} {bend} 0 0 {int(radius > 0)} "
         parts.append(f"{'M' if not parts else turn if radius else 'L'}{place}")
+    return " ".join(parts)
+
+
+def _get_mark_path(points: Sequence[Point], reach: float, bend: float) -> str:
+    """The line of a majority as the path of an SVG.
+
+    Parameters
+    ----------
+    points : sequence of Point
+        The corners of the line, in pixels.
+    reach : float
+        How much longer the line is at each end, so that it does not stop at the last seat.
+    bend : float
+        The radius of its corners. A corner between short pieces is rounded by half the
+        shorter one at most.
+
+    Returns
+    -------
+    str
+        The ``d`` of the path.
+    """
+
+    def move(start: Point, towards: Point, by: float) -> Point:
+        length = math.dist(start, towards)
+        return (
+            start[0] + (towards[0] - start[0]) * by / length,
+            start[1] + (towards[1] - start[1]) * by / length,
+        )
+
+    def write(point: Point) -> str:
+        return " ".join(format_number(value) for value in point)
+
+    # two corners in one place are one corner
+    corners = [point for at, point in enumerate(points) if at == 0 or point != points[at - 1]]
+    if len(corners) < 2:
+        raise InputError("the line of a majority needs two points that differ")
+    first = move(corners[0], corners[1], -reach)
+    last = move(corners[-1], corners[-2], -reach)
+    parts = [f"M{write(first)}"]
+    for before, corner, after in zip(corners, corners[1:], corners[2:], strict=False):
+        radius = min(bend, math.dist(before, corner) / 2, math.dist(corner, after) / 2)
+        parts.append(
+            f"L{write(move(corner, before, radius))} "
+            f"Q{write(corner)} {write(move(corner, after, radius))}"
+        )
+    parts.append(f"L{write(last)}")
     return " ".join(parts)
 
 
@@ -234,8 +286,13 @@ def _draw_seats(
     # Dimension: the majority, between the seat that completes it and the next.
     if majority is not None:
         mark = _get_mark(layout, majority, total, has_seats)
-        points = " ".join(",".join(map(format_number, at(point))) for point in mark.points)
-        drawing.add("dimension", "polyline", {"class": "dimension", "points": points})
+        # a little longer than the seats reach, and round at its corners
+        path = _get_mark_path(
+            [at(point) for point in mark.points],
+            reach=MARK_REACH * seat_r * scale,
+            bend=MARK_BEND * seat_r * scale,
+        )
+        drawing.add("dimension", "path", {"class": "dimension", "d": path})
         if has_words:
             x, y = at(mark.label)
             text = f"majority {majority}"

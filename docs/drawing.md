@@ -35,7 +35,9 @@ majority; the others follow. With `majority` a line is drawn after the seat that
 both together show how far a majority reaches. The line runs through the gaps and touches no seat, so
 of every seat it is plain on which side it is. Each piece of it lies on the midline between two seats,
 one from each side, and where that midline meets the next one the line turns into it. A midline that it
-can do without is left out, and two that are almost the same are drawn as one. In a circle it also runs around the free floor and out at the bottom, because a ring is parted only by two
+can do without is left out, and two that are almost the same are drawn as one. At both ends the
+line is longer than the seats reach, by 0.8 of a seat's radius, and its corners are round, by 0.4
+of it. In a circle it also runs around the free floor and out at the bottom, because a ring is parted only by two
 borders. On opposing benches the parties of `side_left` have
 the left bench for themselves, and then the two sides can differ in length. Without it each has one
 half of the seats.

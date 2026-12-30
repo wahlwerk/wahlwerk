@@ -216,7 +216,7 @@ def test_a_majority_sits_together_on_the_left(plan: str) -> None:
     svg = draw_chamber(SEATS, colors=COLORS, plan=plan, side_left=["b"], majority=27)
     parties = re.findall(r'<g id="party-(\w+)"', svg)
     assert parties == ["b", "a", "c", "unrecorded"]
-    assert svg.count("<circle") == 53 and svg.count("<polyline") == 1
+    assert svg.count("<circle") == 53 and svg.count('class="dimension"') == 1
 
 
 @pytest.mark.parametrize("plan", SEATING_PLANS)
@@ -236,7 +236,7 @@ def test_a_shape_gives_each_party_its_share_of_the_length(plan: str, counts: lis
 @pytest.mark.parametrize("plan", SEATING_PLANS)
 def test_a_shape_has_the_numbers_and_no_seats(plan: str) -> None:
     svg = draw_chamber(SEATS, colors=COLORS, plan=plan, has_seats=False, majority=27)
-    assert "<circle" not in svg and svg.count("<polyline") == 1
+    assert "<circle" not in svg and svg.count('class="dimension"') == 1
     assert ">30</text>" in svg and ">20</text>" in svg
     assert ">1</text>" not in svg  # no room for it
 
@@ -308,3 +308,15 @@ def test_seats_are_whole_numbers() -> None:
 
 def test_every_german_colour_is_a_pair() -> None:
     assert all(len(pair) == 2 for pair in PARTY_COLORS.values())
+
+
+def test_the_line_of_a_majority_is_longer_than_its_ends_and_round_at_its_corners() -> None:
+    from wahlwerk.draw.chamber import _get_mark_path
+
+    path = _get_mark_path([(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)], reach=2.0, bend=3.0)
+    assert path == "M-2 0 L7 0 Q10 0 10 3 L10 12"
+    # a corner between short pieces is rounded by half the shorter one
+    short = _get_mark_path([(0.0, 0.0), (2.0, 0.0), (2.0, 10.0)], reach=0.0, bend=3.0)
+    assert short == "M0 0 L1 0 Q2 0 2 1 L2 10"
+    with pytest.raises(InputError, match="two points"):
+        _get_mark_path([(1.0, 1.0), (1.0, 1.0)], reach=1.0, bend=1.0)
