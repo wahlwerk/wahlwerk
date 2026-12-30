@@ -725,7 +725,7 @@ def compute_classroom(seats: int) -> SeatLayout:
     # the last row stands in the middle where it is not full
     short = rows * columns - seats
     lacks = {*range((short + 1) // 2), *range(columns - short // 2, columns)}
-    front = 0.75  # the floor between the first row and the chair
+    front = 0.4  # the floor between the first row and the chair: room for the number, no more
     centres = tuple(
         ((column - (columns - 1) / 2) * unit, front + (row + 0.5) * unit)
         for column in range(columns)
@@ -759,7 +759,7 @@ def compute_classroom(seats: int) -> SeatLayout:
         hub=(0.0, front / 2),
         hub_radius=front / 2,
         cut=cut,
-        frame=_make_frame(1.0, 0.0, height=front + deepest, base=0.33),
+        frame=_make_frame(1.0, 0.0, height=front + deepest),
     )
 
 
