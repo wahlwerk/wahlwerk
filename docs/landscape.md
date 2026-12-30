@@ -24,10 +24,10 @@ is kept by interregnum. Ties are reported by most of the libraries.
 
 | Ability | Where to find it | In wahlwerk |
 | --- | --- | --- |
-| Biproportional apportionment | BAZI, proporz, votelib, interregnum, voting | Planned for a later version. |
-| Ranked and approval ballots | pref_voting, VoteKit, abcvoting, votelib, interregnum | Not planned. Connectors are, see below. |
+| Biproportional apportionment | BAZI, proporz, votelib, interregnum, voting | Planned, stage 8 of [plan.md](plan.md). |
+| Ranked and approval ballots | pref_voting, VoteKit, abcvoting, votelib, interregnum | Planned, stage 9, as far as votelib has them. |
 | Polls and the chance of a majority | coalitions | Not planned. |
-| A user interface | BAZI, proporz (`run_app`), voting | Planned: the engine in the browser, on the website. |
+| A user interface | BAZI, proporz (`run_app`), voting | Planned, stage 10: the engine in the browser, on the website. |
 | A release on PyPI, CRAN or opam | All but BAZI, voting and *One Vote, Several Parliaments* | Installs from its source, no release yet. |
 | More countries | interregnum has tutorials for several, votelib tests for five | One country so far. |
 
@@ -35,18 +35,22 @@ is kept by interregnum. Ties are reported by most of the libraries.
 
 A connector hands data to another tool or takes it from there. None is built yet. Planned is
 the export of ranked and approval ballots to pref_voting, VoteKit and abcvoting, so that
-their methods are not written a second time.
+the methods that votelib does not have need not be written a second time.
 
 ## Which tools wahlwerk can replace
 
-No tool in full today. For four of them it does the main job, and these functions are missing:
+No tool in full today. Six are to be replaced
+([decision 0012](decisions/0012-replace-six-tools.md)), in the stages of
+[plan.md](plan.md) named here. For the first four wahlwerk does the main job already.
 
-| Tool | Missing in wahlwerk |
-| --- | --- |
-| apportionment | The quota method of Balinski and Young, and the check that a result stays within the quota. |
-| powerindex | The Banzhaf index and the contested garment rule, and its pie chart. |
-| electoral | Five quotas besides Hare (Droop, Hagenbach-Bischoff, Imperiali, modified Imperiali, quotas and remainders), volatility, concentration, competitiveness, two scores of nationalization. |
-| poli-sci-kit | The quotas of Droop and Hagenbach-Bischoff, the indices of diversity and of Rose and Cox-Shugart, measures of a vote's weight, the check of consistency, a bar plot of disproportionality. |
+| Tool | Missing in wahlwerk | Stage |
+| --- | --- | --- |
+| apportionment | The quota method of Balinski and Young, and the check that a result stays within the quota. | 7 |
+| powerindex | The Banzhaf index and the contested garment rule, and its pie chart. | 7 |
+| electoral | Five quotas besides Hare (Droop, Hagenbach-Bischoff, Imperiali, modified Imperiali, quotas and remainders), volatility, concentration, competitiveness, two scores of nationalization. | 7 |
+| poli-sci-kit | The quotas of Droop and Hagenbach-Bischoff, the indices of diversity and of Rose and Cox-Shugart, measures of a vote's weight, the check of consistency, a bar plot of disproportionality. | 7 |
+| voting | Alternating scaling and the simpler methods for adjustment seats (relative superiority, nearest neighbour, Monge, switching, Kristinn Lund, vote ratios), the laws of Iceland and Norway, entropy and the distance between two results, votes drawn from a beta distribution, the web interface, tables for Excel. | 8, 10 |
+| votelib | Droop, Hagenbach-Bischoff and Imperiali quotas and the Macau divisor. Biproportional seats. Thresholds in votes, for coalitions and by earlier success. Open lists. The transferable vote with Hare and Gregory transfers, instant runoff and its variants (Baldwin, Benham, Tideman), Bucklin. Copeland, Schulze, Kemeny-Young, minimax, ranked pairs, Smith and Schwartz sets. Borda, Dowdall and other positional scores. Proportional approval, score voting, majority judgment, STAR, allocated score. The indices of Rose and Lijphart and the regression index. Generated ballots, Yee diagrams, BLT and STV files, a drawn lot after RFC 3797. | 7, 8, 9 |
 
 ## Seat allocation
 
