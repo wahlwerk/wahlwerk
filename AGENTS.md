@@ -20,10 +20,10 @@ systems/   laws of one country, built from rules (de/st/, de/mv/, later others)
 draw/      drawings of a chamber; reads the model, imported by no other layer
 law        Law, versions, registry
 timeline   the chamber of a body from day to day, from the traces of runs
-io         reads and writes files; the only place that does
+io/        reads and writes files; the only place that does: bundles, divisions, terms
 engine     runs a protocol and writes the trace
-rules/     steps that know no country: election, ballot, membership
-model      tally, units, options, mandates, chamber, motion, division, decision
+rules/     steps that know no country: election/ (a file per phase), ballot, membership
+model/     the records: tally, units, lots, chamber, events, division
 calc/      functions on plain numbers: apportionment/, indices/, majorities, thresholds;
            imports nothing of wahlwerk
 core       errors, facts, trace
@@ -34,6 +34,11 @@ core       errors, facts, trace
   the design is wrong.
 - A new country is a new folder in `systems/`. If it needs a change below `systems/`,
   that change is a general one and gets its own concept page.
+
+A part with several concepts is a folder with one file per concept, and its `__init__.py`
+says what is public. Import from the folder (`from wahlwerk.model import Chamber`), so that
+a file can be split later without a change elsewhere. A part with one concept stays one
+file. The tests have the same folders.
 
 ## Every part works by itself
 
