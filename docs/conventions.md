@@ -1,0 +1,113 @@
+# Conventions
+
+How names, files and docstrings are written in wahlwerk. `ruff` and `mypy` check what
+a tool can check.
+
+## Files
+
+| What | Form | Example |
+| --- | --- | --- |
+| Module | snake_case, one concept or one layer | `trace.py`, `rules.py` |
+| A law | one module per law, in the folder of its country | `systems/de/st.py` |
+| Test | `test_<what is tested>.py` | `tests/test_bundle.py` |
+| Concept page | the name of the concept | `docs/concepts/tally.md` |
+| Law page | the id of the law | `docs/laws/de.st.lwg.2021.md` |
+| Decision | number and a few words | `docs/decisions/0011-phases.md` |
+| Bundle | body and day | `elections/de.st.landtag/2021-06-06/` |
+
+## Names
+
+- Python names follow PEP 8: modules, functions and variables in snake_case, classes
+  in CapWords, constants in UPPER_CASE, one leading underscore for what is internal.
+- Names are words. No abbreviation a reader would have to look up, no single letters
+  outside a short loop, no version or history in a name.
+- The quantity comes first, then what it belongs to: `size_chamber`, `size_caucus`,
+  `seats_list`, `mandates_unit`. The same quantity then sorts together.
+- Counts are `number_<things>`: `number_rounds_full`, `number_kept`.
+- Collections are plural, one value is singular.
+- Booleans read as a statement: `has_odd_size`, `is_in_force`.
+- The same thing has the same name everywhere: in a fact, a field, a keyword, a page.
+
+### Functions say what calling them costs
+
+| Prefix | Meaning | Example |
+| --- | --- | --- |
+| `get_` | Returns what is stored or trivially derived. | `trace.get_fact`, `hierarchy.get_ancestor` |
+| `compute_` | One calculation. | `compute_largest_remainder`, `tally.compute_total` |
+| `run_` | Carries out a whole protocol. | `run_protocol`, `law.run` |
+| `check_` | Tests and raises, returns nothing to work with. | `check_protocol` |
+| `read_`, `write_` | Touches files. Only `wahlwerk.io` does. | `read_bundle` |
+| `from_`, `to_` | Another way to build, an export. | |
+| `with_` | A changed copy; the original stays. | `law.with_changes` |
+| `is_`, `has_` | Answers yes or no. | `law.is_in_force` |
+
+### Classes
+
+- A class is a noun: `Tally`, `Hierarchy`, `Chamber`, `Law`, `Trace`.
+- One exception: a step is named by what it does, as the law would say it:
+  `SumVotes`, `ApplyThreshold`, `RaiseChamberSize`. A loop likewise: `RaiseByOverhang`.
+- An error ends in `Error`.
+- Parts that do the same kind of job look alike. Every step has `get_reads`,
+  `get_writes` and `apply`, takes `provision`, and names its `phases`.
+
+### Argument order
+
+What is worked on comes first, then the settings of the law, then options. Settings
+and options are keyword-only. Every step is built with keywords only.
+
+## Docstrings
+
+NumPy style (numpydoc), in every module, class and public function:
+
+```python
+def compute_largest_remainder(
+    votes: Mapping[str, int], seats: int, *, first: str | None = None
+) -> tuple[dict[str, int], tuple[str, ...]]:
+    """Divide ``seats`` by the Hare quota and the largest remainders.
+
+    One or two sentences on what happens, in plain words.
+
+    Parameters
+    ----------
+    votes : Mapping of str to int
+        The votes per name.
+
+    Returns
+    -------
+    seats : dict of str to int
+        The seats per name.
+
+    Raises
+    ------
+    ValueError
+        If there is nothing to divide.
+
+    Examples
+    --------
+    >>> compute_largest_remainder({"a": 60, "b": 28, "c": 12}, 5)
+    ({'a': 3, 'b': 1, 'c': 1}, ())
+    """
+```
+
+- The first line is one sentence that fits on the line.
+- A data class lists its fields under `Parameters`.
+- `Raises` names every error a caller can meet, and when.
+- A step says in its docstring what the law does at this point, not how Python does
+  it. The provision is data of the law, not text of the docstring.
+- An example in a docstring is run by the tests.
+
+## Comments
+
+Short and plain, one line above a block, saying what the block does, so that someone
+who knows the law but not the code can follow it. Not one on every line, and no
+comment that repeats the line below it.
+
+## Type hints
+
+Everywhere: arguments, return values, class attributes, private helpers, tests.
+`mypy` in strict mode runs with the tests (`tests/test_typing.py`).
+
+## Data classes
+
+Plain frozen dataclasses. They check their own rules in `__post_init__`; files are
+checked once, in `wahlwerk.io`.

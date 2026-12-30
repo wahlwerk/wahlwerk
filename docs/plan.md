@@ -1,0 +1,151 @@
+# Plan
+
+Written on 2026-12-30 for the fresh start. The state before it is in `old/` beside
+this repository and in `docs/check-2026-12-30.md`. Building started when the maintainer had
+agreed to this page.
+
+## The four principles
+
+Every choice below is measured against these, in this order when they pull apart:
+guided by the law, precise, understandable, flexible.
+
+1. **Flexible.** A law is data, a reform is one changed step, and a new system is a
+   new folder.
+2. **Understandable.** Every concept and every law has a page, and every run can be
+   read step by step from its trace.
+3. **Precise.** Exact arithmetic, ties as results, official results reproduced seat
+   for seat.
+4. **Guided by the law.** Every step cites its provision, and the order of the steps
+   is the order of the law.
+
+## 1. What it does
+
+wahlwerk turns a law into a protocol that can be run, and keeps every state of the run.
+It is used by its maintainers in code and notebooks, and later by readers of the website.
+
+| Feature | Done when |
+| --- | --- |
+| A run keeps every state from the tally to the chamber. | For any seat of a golden election, the trace names the steps, the provisions and the tally rows it rests on. |
+| A run keeps every state from the chamber to a decision. | A recorded roll-call vote gives its official outcome, and its trace leads back to the election. |
+| A law is data with a version. | The same votes run under two versions of a law, and the differing step is the only difference between the two law objects. |
+| A reform is one changed step. | A law with one number changed runs against a real election in one call. |
+| Nothing fails silently. | Each error class in `wahlwerk.errors` has a test that provokes it, and ruff forbids bare and blind `except`. |
+| Every concept and every law has a page. | A test fails when a public model class or a registered law has no page, or a step cites a provision the page does not list. |
+| A second country needs no change to the core. | The change that adds it touches only `systems/<country>/`, data and docs. |
+
+Not in this version: predictions and polls, a browser editor, a server, parameter
+sweeps, biproportional methods, ranked votes.
+
+## 2. What it is built on
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Kind of program | A library of pure functions and data classes. Files are read and written only in `io`. | It is a scientific package, and nothing needs a server. |
+| Repositories | Three (agreed 2026-12-30): `wahlwerk` (engine, docs, examples, drawing as an optional part), `wahlwerk-data` (bundles and the makers that build them), `wahlwerk-site`. | One developer kept six code repositories in step by hand, and their docs drifted apart. Data stays apart because of its size and its licences. |
+| Numbers | `int` for counts and seats, `fractions.Fraction` for shares. | A float must never decide a seat. |
+| Data classes | Frozen dataclasses in the core. Validation happens once, where data enters. | In the old engine pydantic checked every tally row and took most of the loading time. |
+| Tooling | uv, ruff, mypy in strict mode, pytest, hypothesis. | These are already in use. |
+| References | Literature in `docs/references.bib`, kept by hand and belonging to this project alone. Laws are cited by hand from their page (`docs/references.md`). | A law has versions and provisions, which a bibliography cannot hold, and the literature is a few dozen works at most. |
+| Docs | Markdown in `docs/`, built later with Sphinx. | The pages have to exist before the build does. |
+
+Open decisions, each for the maintainers:
+
+- The licence. Every `LICENSE` file is GPL-3.0, and the old README said Apache-2.0.
+- Whether pydantic stays at the edges (bundles, laws as JSON) or goes completely.
+- Whether drawing lives in `wahlwerk.draw` behind an extra, or stays a package of its
+  own. It has no dependencies today, so the plan takes the first.
+
+## The five design questions
+
+Asked of the structure above, after ArjanCodes, "5 Software Design Concepts Every
+(Vibe) Coder Needs to Know" (YouTube, 2026-12-04).
+
+| Question | Answer in this design | Where it stops |
+| --- | --- | --- |
+| Coupling: what else changes when this changes? | Imports go downwards only. A step is handed its facts by the trace and never reads a file, a registry or another step. An amendment changes one file in `systems/` and one law page. | No plugin mechanism for countries. A country is a folder until a second one shows what a mechanism would need. |
+| Cohesion: does everything here do one job? | One module per concept, one file per law with its versions side by side, formulas only in `calc`. | Concepts that always change together stay in one module. |
+| Abstraction: what does this part need to know? | `calc` sees plain numbers. A step sees the names of the facts it reads and writes. Drawing sees a trace. Nothing below `systems/` sees a country. | No general type for a case that no law on the list has yet. |
+| Encapsulation: which rules must always hold, and who enforces them? | Four places: the trace (it only grows, nothing reads an unwritten fact), the tally (totals add up, checked once when read), the chamber (every mandate once), the law (protocol checked when created, versions never overlap). | Plain records without a rule stay plain data. |
+| Separation of concerns: can each kind of decision change alone? | Computing (`calc`, `rules`), storing (`io`), showing (`draw`, site) and the law itself (data in `systems/`) are apart. | No layer that only passes calls on. |
+
+## 3. How it flows
+
+```
+bundle --read--> tally --law.protocol--> trace(election) --> chamber
+chamber + motion + votes --law.protocol--> trace(division) --> decision --> event
+event --> next state of the body (new chamber, vacant office, new election)
+```
+
+What goes wrong, and where it ends:
+
+| Failure | Raised as | The message names |
+| --- | --- | --- |
+| A bundle file is missing, malformed or does not add up. | `InputError` | The file, the row and the column. |
+| A law reads a fact no step writes. | `MissingFactError`, when the law is created | The step and the fact. |
+| A step cannot work on its facts. | `StepError` | The step, the provision and the values. |
+| A tie that only a lot settles, with no lot on record. | `UnresolvedTieError` | The tied options and where to record the draw. |
+
+A run that raised leaves its trace up to the failing step, so the state before the
+failure can be looked at.
+
+## 4. How it looks
+
+The package has no interface. Drawings and the site keep the style of the old
+`wahlwerk-ui` (`old/wahlwerk-ui/STYLE.md`) and draw from a trace only.
+
+## 5. What it stores
+
+| Record | Fields | Comes from |
+| --- | --- | --- |
+| Tally row | unit, level, kind, section, channel, option, count | A bundle. |
+| Option | option, party, kind (candidate, list, answer) | A bundle. |
+| Unit tree | unit, level, parent, one file per hierarchy | A bundle. |
+| Lot | what was tied, who won, the source | A bundle. |
+| Law | id, body, title, text version, source, in force from and until, protocol | Code in `systems/`. |
+| Trace entry | index, step, provision, reads, writes, reason if skipped | A run. |
+| Mandate | id, holder, party, how won (unit or list), the unit | A run. |
+| Chamber | body, date, mandates, caucuses | A run. |
+| Motion | what is decided, the rule it is decided by | A bundle or code. |
+| Division | one choice per mandate, or counts if the vote was secret | A bundle. |
+| Decision | outcome, majority reached, quorum met | A run. |
+
+The published file in `as_found/` is the raw data. Nothing writes to it.
+
+Bundles have one layout (schema 5, `docs/bundle.md`):
+
+```
+wahlwerk-data/
+  parties/<country>/
+  elections/<body>/<day>/       election.toml, tally.csv, options.csv,
+                                units/<hierarchy>.csv, official/, as_found/
+  divisions/<body>/<day>-<slug>/    motion.toml, votes.csv
+  makers/                       the code that builds a bundle
+```
+
+A folder is named by the key of the body and the day of the election, not the year,
+because a body can be elected twice in a year.
+
+### Phases
+
+A law runs in phases, and a step may stand only in the phases it belongs to: nothing
+is apportioned before the counting is closed, and no vote is counted after the chamber
+is formed. Each step type names its phases, a law lists its steps phase by phase, and
+a step in a wrong phase is refused when the law is created. The trace records the
+phase of every entry. The phases of an election are frame, count, qualify, allocate
+and form (`docs/decisions/0011-phases.md`).
+
+## 6. In which order
+
+Each stage works on its own and ends with something that can be run.
+
+| Stage | What it gives | How it is tested |
+| --- | --- | --- |
+| 1. Spine (built 2026-12-30) | Errors, trace, facts with declared types, the protocol check, `run`, `Law` and its registry. Ids for units, options and mandates come in stage 2 with the data that uses them. | `uv run python examples/toy_law.py` runs a toy law of three steps and prints every state. |
+| 2. Data (built 2026-12-30) | Schema 5 (`docs/bundle.md`), a reader that raises with file and row, all twelve bundles in the new format. They were converted from the old bundles and compared count by count, not rebuilt from the published files; the old makers are ported when a bundle is next built from its source. | Every bundle loads with `read_bundle`, and its counts equal those of the old bundle. |
+| 3. Tally to chamber (built 2026-12-30) | Phases, loops, the formulas the two laws need, the general steps, the laws of Sachsen-Anhalt 2021 and Mecklenburg-Vorpommern 2011. Still open from this stage: recorded lots, the wider formula collection of the first engine (divisor methods, indices), and the versions of the LKWG M-V in force for 2011, 2016 and 2026. | Six elections come out as published, seat for seat (`tests/golden`), and a step in a wrong phase is refused when the law is created. |
+| 4. Chamber to decision | Caucuses, motion, division, majority rules and quorum, events and the timeline of a body. | One recorded roll-call vote gives its official outcome. |
+| 5. A second system | One law of another country in `systems/`. | The change touches nothing below `systems/`. |
+| 6. Drawing and site | Drawings from a trace, the site rebuilt on them. | The law page of the site shows the same steps as the trace. |
+
+The riskiest part is the general model of facts in stage 1, because every later stage
+stands on it. Stage 5 is the proof that it is general.

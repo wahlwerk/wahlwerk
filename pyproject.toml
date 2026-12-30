@@ -1,0 +1,45 @@
+[project]
+name = "wahlwerk"
+version = "0.1.0"
+description = "Electoral and parliamentary systems as rules-as-code"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["tomli>=2 ; python_full_version < '3.11'"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/wahlwerk"]
+
+[dependency-groups]
+dev = ["mypy>=1.13", "pytest>=8", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src/wahlwerk/calc.py"]
+addopts = "--doctest-modules"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "D", "B", "UP", "BLE", "S110", "T20"]
+# D105, D107: a dunder method and __init__ are described by their class.
+# D401: a summary line may name what is returned, as in NumPy.
+ignore = ["D105", "D107", "D401"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+# Tests and examples are read top to bottom; their names say what they do.
+"tests/**" = ["D"]
+"examples/**" = ["D102"]
+# The three methods of a step (get_reads, get_writes, apply) are described once, in
+# wahlwerk.engine.Step.
+"src/wahlwerk/rules.py" = ["D102"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "examples"]

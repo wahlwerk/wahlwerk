@@ -1,0 +1,68 @@
+# The bundle format (schema 5)
+
+A bundle is a folder that holds one popular vote as published: the counts at the
+lowest units, what could be voted for, how the units group upwards, and where the data
+comes from. `wahlwerk.io.read_bundle` reads and checks it, `write_bundle` writes it.
+
+```
+elections/<body>/<day>/
+  election.toml
+  tally.csv
+  options.csv
+  units/<hierarchy>.csv
+  official/          optional
+  as_found/          optional
+```
+
+The folder is named by the key of the body and the day of the vote
+(`elections/de.st.landtag/2021-06-06/`).
+
+## election.toml
+
+| Key | Meaning | Needed to read |
+| --- | --- | --- |
+| `schema` | The version of this format, `5`. | yes |
+| `body` | The key of the body that was voted on. | yes |
+| `date` | The day of the vote. | yes |
+| `kinds` | The kinds of count the tally uses. `votes` is the one cast for an option. | yes |
+| `sections` | The votes on one paper, where a paper carries several. | yes |
+| `channels` | The ways votes were cast, where recorded. | yes |
+| `hierarchies` | The names of the hierarchies. Each has a file in `units/`. | yes |
+| `[source]` | `publisher`, `title`, `url`, `licence`, `retrieved`, `sha256`, and the attribution the publisher asks for. | no, a missing field is logged as a warning |
+| `[build]` | The maker and what the bundle was made from. | no |
+
+## tally.csv
+
+Columns `unit,kind,section,channel,option,count`. An empty cell means that the value
+does not apply.
+
+- A row of `votes` names its section and its option.
+- A row of any other kind has no option.
+- Each combination of unit, kind, section, channel and option appears once.
+- `count` is a whole number, never negative.
+
+## options.csv
+
+Columns `option,party`. Every option that got votes is listed once. `party` is the
+party behind the option and is empty for an independent candidate or an answer.
+
+## units/<hierarchy>.csv
+
+Columns `unit,level,parent`, one row per unit. `parent` is the unit it lies in and is
+empty at the top. Every hierarchy holds every counted unit, so a count can be summed
+up along each of them. Unit ids are plain keys: where a unit lies is said by the
+hierarchy, not by its id.
+
+## official and as_found
+
+`official/` holds the published result the engine is compared with (the seats), and
+`as_found/` the published files the bundle was made from. Both are kept byte for byte,
+and nothing reads or writes them.
+
+## What the reader refuses
+
+A missing file, other columns than the ones above, a count that is not a whole number,
+a kind, section or channel that `election.toml` does not declare, votes for an option
+that `options.csv` does not list, a counted unit that a hierarchy lacks, a unit whose
+parent is not listed, and the same count twice. The error is an `InputError` that
+names the file and, where there is one, the row.
