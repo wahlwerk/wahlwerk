@@ -31,7 +31,7 @@ Germany is the first system. Nothing in the core knows it.
 | `docs/decisions/` | One note per settled design decision. |
 | `src/wahlwerk/` | The package. |
 | `tests/` | The tests. |
-| `examples/` | Small laws to run and read. |
+| `examples/` | A small law, and every part of the engine by itself. |
 
 ## Taking part
 
@@ -46,7 +46,8 @@ uv sync
 uv run pytest
 uv run ruff check src tests examples
 uv run mypy
-uv run python examples/toy_law.py
+uv run python examples/toy_law.py   # a small law, step by step
+uv run python examples/parts.py     # every part by itself
 ```
 
 ## Licence

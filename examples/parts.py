@@ -1,0 +1,113 @@
+"""Every part of the engine by itself, on numbers typed in by hand.
+
+Run it with ``uv run python examples/parts.py``, or cell by cell. No part here needs a
+law, an archive or a real election. A single step is run like a law of one step: with
+``run_protocol``, given the facts it reads.
+"""
+
+# %%
+from __future__ import annotations
+
+from datetime import date
+from fractions import Fraction
+
+from wahlwerk import Trace, calc, indices, run_protocol
+from wahlwerk.draw import draw_chamber
+from wahlwerk.model import (
+    Chamber,
+    Counts,
+    Departure,
+    Division,
+    Mandate,
+    Reserve,
+    ReserveList,
+)
+from wahlwerk.rules import (
+    CHAMBER,
+    DIVISION,
+    EVENT,
+    RESERVES,
+    ApplyThreshold,
+    CountBallot,
+    CountBallotByCaucus,
+    DecideByMajority,
+    FillFromReserve,
+    RepeatBallots,
+    VacateSeat,
+    get_counts_fact,
+)
+from wahlwerk.timeline import Timeline
+
+VOTES = {"red": 470, "blue": 350, "green": 140, "grey": 40}
+HALF = Fraction(1, 2)
+
+# %% Seats from votes: plain numbers in, plain numbers out
+passed = calc.compute_passing_share(VOTES, Fraction(5, 100))
+SEATS, tied = calc.compute_sainte_lague({name: VOTES[name] for name in passed}, 10)
+print("seats:", SEATS, "tied:", tied)
+
+# %% Numbers that describe a result: how many parties count, and how much power each has
+print("effective number of parties:", float(indices.compute_effective_number(VOTES)))
+print("power:", indices.compute_shapley_shubik(SEATS))
+
+# %% One step of an electoral law: the threshold, with its trace
+votes_by_party = Counts("list", "country", "party", {"country": VOTES})
+threshold = ApplyThreshold(share=Fraction(5, 100), section="list", level="country")
+trace = run_protocol([threshold], {get_counts_fact("list", "country", "party"): votes_by_party})
+print("over the threshold:", trace.get_fact("list per country and eligible party"))
+
+# %% A chamber without an election: only the seats
+COUNCIL = Chamber(
+    tuple(
+        Mandate(f"{party}-{number}", party, None, f"{party} member {number}")
+        for party, seats in SEATS.items()
+        for number in range(1, seats + 1)
+    )
+).with_caucuses_by_party()
+print("caucuses:", COUNCIL.get_seats_by_caucus())
+
+# %% A vote in that chamber, by name: the ballot, the caucuses, the majority
+choices = {m.id: "no" if m.party == "red" else "yes" for m in COUNCIL.mandates}
+choices.update({"green-1": "abstain", "red-1": "abstain", "red-2": "abstain"})
+motion = Division(
+    body="council",
+    day=date(2026, 1, 15),
+    matter="motion",
+    subject="A cycle path",
+    options=("yes", "no", "abstain"),
+    candidates=("yes",),
+    ballots=({name: list(choices.values()).count(name) for name in ("yes", "no", "abstain")},),
+    is_secret=False,
+    choices=(choices,),
+)
+# the same votes pass under one majority and fail under the other
+DECISIONS = {}
+for of in ("votes_without_abstentions", "members"):
+    ballot = RepeatBallots(
+        block=(CountBallot(), CountBallotByCaucus(), DecideByMajority(of=of, share=HALF)),
+        number_ballots=1,
+    )
+    trace = run_protocol([ballot], {CHAMBER: COUNCIL, DIVISION: motion})
+    DECISIONS[of] = trace.get_fact("decision")
+    print(f"majority of the {of}:", DECISIONS[of])
+print("per caucus:", trace.get_fact("votes_by_caucus"))
+
+# %% A member leaves and the next one of the list follows
+LISTS = {"blue": ReserveList(None, date(2025, 9, 7), (Reserve("Zoe"), Reserve("Yan")))}
+leaving = Departure(date(2026, 3, 2), "blue-2", "resignation", day_followed=date(2026, 3, 9))
+rules = [VacateSeat(reasons=("resignation",)), FillFromReserve(left_party_since="election")]
+start = Trace({"chamber": COUNCIL})
+trace = run_protocol(
+    rules, {CHAMBER: COUNCIL, EVENT: leaving, RESERVES: LISTS}, origins={"chamber": start}
+)
+print("follows:", trace.get_fact("succession"))
+
+# %% The council from day to day
+TIMELINE = Timeline("council", date(2025, 10, 1), start)
+TIMELINE.add(trace)
+for day in (date(2026, 3, 1), date(2026, 3, 2), date(2026, 3, 9)):
+    print(day, "vacant:", sorted(TIMELINE.get_state(day).chamber.vacant))
+
+# %% A drawing of it
+drawing = draw_chamber(COUNCIL, colors={"red": "#c0392b", "blue": "#2c6fbb", "green": "#3d9a50"})
+print("drawing:", len(str(drawing)), "characters of SVG")

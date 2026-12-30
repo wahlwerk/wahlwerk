@@ -35,7 +35,7 @@ convention = "numpy"
 [tool.ruff.lint.per-file-ignores]
 # Tests and examples are read top to bottom; their names say what they do.
 "tests/**" = ["D"]
-"examples/**" = ["D102"]
+"examples/**" = ["D102", "T201"]
 # The three methods of a step (get_reads, get_writes, apply) are described once, in
 # wahlwerk.engine.Step.
 "src/wahlwerk/rules.py" = ["D102"]

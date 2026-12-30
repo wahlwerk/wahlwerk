@@ -35,6 +35,13 @@ core       errors, facts, trace
 - A new country is a new folder in `systems/`. If it needs a change below `systems/`,
   that change is a general one and gets its own concept page.
 
+## Every part works by itself
+
+- A formula takes plain numbers, a step runs alone with `run_protocol`, and a chamber, a
+  vote or a timeline can be typed in by hand. None of them needs a law, an archive or an
+  election.
+- A new part gets its few lines in `examples/parts.py`, which a test runs.
+
 ## Nothing fails silently
 
 - Raise an error from `wahlwerk.errors`. No bare `except`, no fallback value, no

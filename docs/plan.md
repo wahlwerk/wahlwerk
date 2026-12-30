@@ -29,6 +29,7 @@ It is used by its maintainers in code and notebooks, and later by readers of the
 | A run keeps every state from the chamber to a decision. | A recorded roll-call vote gives its official outcome, and its trace leads back to the election. |
 | A law is data with a version. | The same votes run under two versions of a law, and the differing step is the only difference between the two law objects. |
 | A reform is one changed step. | A law with one number changed runs against a real election in one call. |
+| Every part works by itself. | `examples/parts.py` uses each one on numbers typed in by hand, without a law or an archive, and a test runs it. |
 | Nothing fails silently. | Each error class in `wahlwerk.errors` has a test that provokes it, and ruff forbids bare and blind `except`. |
 | Every concept and every law has a page. | A test fails when a public model class or a registered law has no page, or a step cites a provision the page does not list. |
 | A second country needs no change to the core. | The change that adds it touches only `systems/<country>/`, data and docs. |
