@@ -1,7 +1,7 @@
 # 0012 wahlwerk is to replace six other tools in full
 
 - Date: 2026-12-30
-- Status: settled; not built. Replaces decisions 0005 and 0006 of the first engine (in the
+- Status: settled; stage 7 with the first four tools built on 2026-12-30. Replaces decisions 0005 and 0006 of the first engine (in the
   private notebook) in one point: there, ranked and approval methods were left to other
   tools until a law needs one.
 

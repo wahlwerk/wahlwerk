@@ -1,7 +1,7 @@
 # Drawing
 
-`wahlwerk.draw` draws what a run found. It reads a chamber, works out no seat, and needs
-nothing but the standard library. Figures of an analysis, with axes and curves, are made
+`wahlwerk.draw` draws what a run found. It reads a chamber or plain numbers, works out no seat, and
+needs nothing but the standard library. Figures of an analysis, with axes and curves, are made
 in `wahlwerk-execute`.
 
 ```python
@@ -12,6 +12,18 @@ chamber = trace.get_fact("chamber")
 draw_chamber_card(chamber, title="Landtag 2026", colors=PARTY_COLORS)     # in a notebook
 draw_chamber(chamber, colors=PARTY_COLORS, majority=42).save("figures", "landtag")
 ```
+
+Two drawings take numbers by name and need no chamber:
+
+```python
+from wahlwerk.draw import draw_disproportionality, draw_shares
+
+draw_shares({"red": 47, "blue": 30, "green": 23})              # a pie with a label at each slice
+draw_disproportionality({"red": 47, "blue": 53}, {"red": 5, "blue": 5})
+```
+
+In the second a bar is as wide as the share of the votes, and as high as the share of the seats
+less that of the votes. Labels never cover each other; if there is no room, an error says so.
 
 ## Rules
 

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from datetime import date
 from fractions import Fraction
+from functools import partial
 
 from wahlwerk import Trace, calc, run_protocol
-from wahlwerk.draw import draw_chamber
+from wahlwerk.draw import draw_chamber, draw_disproportionality, draw_shares
 from wahlwerk.model import (
     Chamber,
     Counts,
@@ -50,7 +51,14 @@ print("the same from a list:", calc.compute_sainte_lague([470, 350, 140], 10))
 
 # %% Numbers that describe a result: how many parties count, and how much power each has
 print("effective number of parties:", float(calc.compute_effective_number(VOTES)))
-print("power:", calc.compute_shapley_shubik(SEATS))
+print("power:", calc.compute_banzhaf(SEATS))
+
+# %% The same with a quota, a minimum or a bonus, and what each division breaks
+droop = partial(calc.compute_largest_remainder, quota=calc.compute_droop_quota)
+print("Droop quota:", droop(VOTES, 10))
+print("at least one:", calc.compute_with_minimum(VOTES, 10, method=calc.compute_d_hondt))
+print("a bonus:", calc.compute_with_bonus(VOTES, 10, method=calc.compute_d_hondt, bonus=6))
+print("outside the quota:", calc.compute_outside_quota(VOTES, droop(VOTES, 10)[0]))
 
 # %% One step of an electoral law: the threshold, with its trace
 votes_by_party = Counts("list", "country", "party", {"country": VOTES})
@@ -120,3 +128,8 @@ for day in (date(2026, 3, 1), date(2026, 3, 2), date(2026, 3, 9)):
 # %% A drawing of it
 drawing = draw_chamber(COUNCIL, colors={"red": "#c0392b", "blue": "#2c6fbb", "green": "#3d9a50"})
 print("drawing:", len(str(drawing)), "characters of SVG")
+
+# %% The shares of the votes, and how far the seats stray from them
+pie = draw_shares(VOTES, colors={"red": "#c0392b", "blue": "#2c6fbb", "green": "#3d9a50"})
+bars = draw_disproportionality(VOTES, SEATS | {"grey": 0})
+print("drawings:", len(str(pie)), "and", len(str(bars)), "characters of SVG")

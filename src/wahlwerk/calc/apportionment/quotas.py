@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from fractions import Fraction
 from operator import index
 from typing import overload
@@ -17,24 +17,114 @@ from wahlwerk.calc.numbers import (
     split_names,
 )
 
-__all__ = ["compute_largest_remainder", "compute_majority_first", "compute_whole_seats"]
+__all__ = [
+    "Quota",
+    "compute_droop_quota",
+    "compute_hagenbach_bischoff_quota",
+    "compute_hare_quota",
+    "compute_imperiali_quota",
+    "compute_largest_remainder",
+    "compute_majority_first",
+    "compute_modified_imperiali_quota",
+    "compute_whole_seats",
+]
+
+Quota = Callable[[Fraction, int], Number]
+"""The votes one seat costs, from all votes and the number of seats."""
+
+
+# ===========================================================
+# The quotas
+# ===========================================================
+def compute_hare_quota(total: Number, seats: int) -> Fraction:
+    """All votes over the seats: what a seat costs if every vote counts the same.
+
+    >>> compute_hare_quota(100, 8)
+    Fraction(25, 2)
+    """
+    return get_exact(total) / index(seats)
+
+
+def compute_hagenbach_bischoff_quota(total: Number, seats: int) -> Fraction:
+    """All votes over the seats and one more, not rounded.
+
+    >>> compute_hagenbach_bischoff_quota(100, 7)
+    Fraction(25, 2)
+    """
+    return get_exact(total) / (index(seats) + 1)
+
+
+def compute_droop_quota(total: Number, seats: int) -> Fraction:
+    """The smallest whole number of votes that no more names than seats can reach.
+
+    It is the next whole number above the Hagenbach-Bischoff quota, so it needs counted
+    votes. With percentages or shares it is too coarse.
+
+    >>> compute_droop_quota(100, 7)
+    Fraction(13, 1)
+    >>> compute_droop_quota(100, 4)
+    Fraction(21, 1)
+    """
+    return Fraction(int(compute_hagenbach_bischoff_quota(total, seats)) + 1)
+
+
+def compute_imperiali_quota(total: Number, seats: int) -> Fraction:
+    """All votes over the seats and two more. It can give more seats than there are.
+
+    >>> compute_imperiali_quota(100, 8)
+    Fraction(10, 1)
+    """
+    return get_exact(total) / (index(seats) + 2)
+
+
+def compute_modified_imperiali_quota(total: Number, seats: int) -> Fraction:
+    """All votes over the seats and three more. It can give more seats than there are.
+
+    >>> compute_modified_imperiali_quota(100, 7)
+    Fraction(10, 1)
+    """
+    return get_exact(total) / (index(seats) + 3)
+
+
+# ===========================================================
+# The methods
+# ===========================================================
 
 
 def _divide_by_quota(
-    votes: Sequence[Fraction], seats: int, first: int | None = None
+    votes: Sequence[Fraction],
+    seats: int,
+    first: int | None = None,
+    quota: Quota = compute_hare_quota,
 ) -> tuple[list[int], list[int]]:
     """The seats per place and the places in a tie, see :func:`compute_largest_remainder`."""
-    seats, total = index(seats), sum(votes)
+    seats, total = index(seats), sum(votes, Fraction(0))
     if seats < 0 or not total:
         raise ValueError(f"cannot divide {seats} seats among {total} votes")
-    ideal = [count * seats / total for count in votes]
-    result = [int(share) for share in ideal]  # the whole part
-    remainder = [share - whole for share, whole in zip(ideal, result, strict=True)]
+    if not seats:
+        return [0] * len(votes), []
+    price = get_exact(quota(total, seats))
+    if price <= 0:
+        raise ValueError(f"a quota is a positive number of votes, got {price}")
+    claims = [count / price for count in votes]
+    result = [int(claim) for claim in claims]  # the whole part
+    remainder = [claim - whole for claim, whole in zip(claims, result, strict=True)]
     left = seats - sum(result)
+    if left < 0:
+        raise ValueError(
+            f"a quota of {float(price)} votes gives {sum(result)} seats, but there are {seats}; "
+            "the rule that is followed has to say what happens then"
+        )
     if first is not None and left > 0:
         result[first] += 1
         left -= 1
-    waiting = sorted(range(len(votes)), key=lambda place: remainder[place], reverse=True)
+    # who has no votes waits for no seat
+    waiting = [place for place, count in enumerate(votes) if count]
+    if left > len(waiting):
+        raise ValueError(
+            f"a quota of {float(price)} votes leaves {left} seats for {len(waiting)} remainders"
+        )
+    waiting.sort(key=lambda place: remainder[place], reverse=True)
     if 0 < left < len(waiting) and remainder[waiting[left - 1]] == remainder[waiting[left]]:
         cut = remainder[waiting[left]]
         for place in waiting:  # those clearly above the cut have their seat
@@ -48,19 +138,32 @@ def _divide_by_quota(
 
 @overload
 def compute_largest_remainder(
-    votes: Mapping[Name, Number], seats: int, *, first: Name | None = None
+    votes: Mapping[Name, Number],
+    seats: int,
+    *,
+    quota: Quota = compute_hare_quota,
+    first: Name | None = None,
 ) -> Seats[Name]: ...
 @overload
 def compute_largest_remainder(
-    votes: Iterable[Number], seats: int, *, first: int | None = None
+    votes: Iterable[Number],
+    seats: int,
+    *,
+    quota: Quota = compute_hare_quota,
+    first: int | None = None,
 ) -> SeatsByPlace: ...
 def compute_largest_remainder(
-    votes: Mapping[Name, Number] | Iterable[Number], seats: int, *, first: Name | int | None = None
+    votes: Mapping[Name, Number] | Iterable[Number],
+    seats: int,
+    *,
+    quota: Quota = compute_hare_quota,
+    first: Name | int | None = None,
 ) -> Seats[Name] | SeatsByPlace:
-    """Divide ``seats`` by the Hare quota and the largest remainders (Hare/Niemeyer).
+    """Divide ``seats`` by a quota and the largest remainders.
 
-    Each name gets the whole part of ``votes * seats / total``. The seats left go to the
-    largest remainders, one each.
+    Each name gets the whole part of its votes over the quota. The seats left go to the
+    largest remainders, one each. With the Hare quota this is the method of Hare/Niemeyer
+    (Hamilton).
 
     Parameters
     ----------
@@ -68,6 +171,9 @@ def compute_largest_remainder(
         The votes per name, or in a list or array.
     seats : int
         The seats to divide.
+    quota : callable
+        What one seat costs: a function of all votes and the seats, such as
+        :func:`compute_droop_quota` or one of your own. The Hare quota by default.
     first : optional
         A name (in a list: a place, counted from 0) that takes one of the seats left before
         any remainder is compared. The seats left after that go by the remainders of all
@@ -82,19 +188,27 @@ def compute_largest_remainder(
         The names or places with equal remainders at the cut, if the last seats cannot be given
         without a draw. Empty otherwise.
 
+    Raises
+    ------
+    ValueError
+        If the quota gives more seats than there are, which the quotas of Imperiali do at
+        times, or leaves more seats than there are names with votes.
+
     Examples
     --------
     >>> compute_largest_remainder({"a": 60, "b": 28, "c": 12}, 5)
     ({'a': 3, 'b': 1, 'c': 1}, ())
     >>> compute_largest_remainder({"a": 50, "b": 50}, 1)
     ({'a': 0, 'b': 0}, ('a', 'b'))
+    >>> compute_largest_remainder([60, 28, 12], 5, quota=compute_droop_quota)
+    ([3, 1, 1], ())
     """
     names, exact = split_names(votes)
     known: Sequence[object] = range(len(exact)) if names is None else names
     if first is not None and first not in known:
         raise ValueError(f"{first!r} is to take a seat first, but has no votes listed")
     place = None if first is None else known.index(first)
-    return join_names(names, *_divide_by_quota(exact, seats, place))
+    return join_names(names, *_divide_by_quota(exact, seats, place, quota))
 
 
 @overload

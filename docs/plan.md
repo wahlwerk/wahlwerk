@@ -92,7 +92,7 @@ failure can be looked at.
 
 ## 4. How it looks
 
-The package has no interface; the page of stage 10 belongs to the site. `wahlwerk.draw` draws a chamber in the style of the first ui
+The package has no interface; the page of stage 10 belongs to the site. `wahlwerk.draw` draws a chamber, shares and disproportionality in the style of the first ui
 ([drawing.md](drawing.md)) and has no dependencies. Figures with axes are made in
 `wahlwerk-execute` with matplotlib, in the same inks and party colours.
 
@@ -156,7 +156,7 @@ Each stage works on its own and ends with something that can be run.
 | 5. A second system | One law of another country in `systems/`. | The change touches nothing below `systems/`. |
 | 6. Drawing and site (chamber drawing built 2026-12-30) | Drawings from a trace, the site rebuilt on them. Open: the drawing of a law, and the site. | The law page of the site shows the same steps as the trace. |
 
-| 7. The small formulas (planned) | The quotas, the quota method, the power indices, the scores of party systems and the drawings that [landscape.md](landscape.md) lists as missing. | apportionment, powerindex, electoral and poli-sci-kit are replaced: a test per tool meets its numbers on the same input. |
+| 7. The small formulas (built 2026-12-30) | Four more quotas, the quota method, a minimum and a bonus, the contested garment rule, checks of a division, the Banzhaf index, the scores of party systems, diversity, the weight of a vote, a pie and bars of disproportionality. | apportionment, powerindex, electoral and poli-sci-kit are replaced: `tests/tools/test_tools.py` meets their numbers on the same input and names each difference. electoral is written in R and was not run; its published examples are worked out by hand. |
 | 8. Seats in two directions (planned) | Biproportional apportionment by alternating scaling, the simpler methods voting compares it with, the entropy of a result, votes drawn at random around a real election, and the laws of Iceland and Norway. | An election of each country comes out as published, seat for seat, and a test meets the numbers of voting. |
 | 9. Other ballots (planned) | A record for ballots that rank, approve or score, with its place in the archive. The transferable vote, runoffs, Condorcet, positional, approval and score methods, open lists, and the thresholds still missing. | With stages 7 and 8, votelib is replaced: the elections in its `tests/real` come out the same, each checked against the published result, and a test meets its numbers for every method. |
 | 10. In the browser (planned) | A page of the site on which votes and a law are set up, methods compared and the result saved as a table. The engine itself runs in the page. | voting is replaced: what its web interface does can be done on the page, and the page shows the numbers of the engine. |

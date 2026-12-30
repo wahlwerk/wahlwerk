@@ -8,13 +8,24 @@ is computed in fractions.
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from decimal import Decimal
 from fractions import Fraction
 from numbers import Rational
-from typing import TypeVar
+from typing import TypeVar, overload
 
-__all__ = ["Name", "Number", "Seats", "SeatsByPlace", "get_exact", "join_names", "split_names"]
+__all__ = [
+    "MethodByPlace",
+    "Name",
+    "Number",
+    "Seats",
+    "SeatsByPlace",
+    "compute_shares",
+    "get_exact",
+    "join_names",
+    "name_values",
+    "split_names",
+]
 
 Name = TypeVar("Name", bound=Hashable)
 """What the votes are counted for: a party, a candidate, a state."""
@@ -27,6 +38,11 @@ Seats = tuple[dict[Name, int], tuple[Name, ...]]
 
 SeatsByPlace = tuple[list[int], tuple[int, ...]]
 """The seats in the order of the votes, and the places in a tie, counted from 0."""
+
+MethodByPlace = Callable[[list[Fraction], int], SeatsByPlace]
+"""A method that divides seats among votes in a list, such as ``compute_d_hondt``."""
+
+Value = TypeVar("Value")
 
 
 def get_exact(value: Number) -> Fraction:
@@ -87,3 +103,29 @@ def join_names(
     if names is None:
         return seats, tuple(tied)
     return dict(zip(names, seats, strict=True)), tuple(names[place] for place in tied)
+
+
+def name_values(
+    names: Sequence[Name] | None, values: list[Value]
+) -> dict[Name, Value] | list[Value]:
+    """The values in the form the numbers came in: by name, or in their order."""
+    return values if names is None else dict(zip(names, values, strict=True))
+
+
+@overload
+def compute_shares(counts: Mapping[Name, Number]) -> dict[Name, Fraction]: ...
+@overload
+def compute_shares(counts: Iterable[Number]) -> list[Fraction]: ...
+def compute_shares(
+    counts: Mapping[Name, Number] | Iterable[Number],
+) -> dict[Name, Fraction] | list[Fraction]:
+    """Each count as a share of their sum.
+
+    >>> compute_shares({"a": 3, "b": 1})
+    {'a': Fraction(3, 4), 'b': Fraction(1, 4)}
+    """
+    names, exact = split_names(counts)
+    total = sum(exact)
+    if not total:
+        raise ValueError("a share cannot be taken of counts that are all 0")
+    return name_values(names, [count / total for count in exact])

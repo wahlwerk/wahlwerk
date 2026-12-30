@@ -39,18 +39,28 @@ the methods that votelib does not have need not be written a second time.
 
 ## Which tools wahlwerk can replace
 
-No tool in full today. Six are to be replaced
-([decision 0012](decisions/0012-replace-six-tools.md)), in the stages of
-[plan.md](plan.md) named here. For the first four wahlwerk does the main job already.
+Four today: apportionment, powerindex, electoral and poli-sci-kit. Each of their calculations
+has a counterpart in `wahlwerk.calc`, and `tests/tools/test_tools.py` meets their numbers on the
+same input ([decision 0012](decisions/0012-replace-six-tools.md)). The numbers of three come from
+running them. electoral is written in R, which wahlwerk does not use, so its published examples
+were worked out by hand from the formulas in its source. Where we differ on purpose:
+
+| Tool | Version | Difference |
+| --- | --- | --- |
+| apportionment | 1.0 | It gives a tie to the first party of the list. Here a tie is a result. |
+| powerindex | 0.3.5 | If a party reaches the quota alone, it gets all the power, also where others can win without it. Here the cases are counted as the index defines them. |
+| electoral | 0.1.4 | Its Droop quota is not rounded, and can be handed in as a quota of your own. With the quotas of Imperiali it can give more seats than there are; here that is an error. What it calls *dean* and *hill-huntington* has no free first seat; `compute_by_divisors` gives both. |
+| poli-sci-kit | 2.0.9 | Its Rose index takes a fraction from 100, here from 1. Its Cox-Shugart is the slope of seats over votes, here of their shares. Its *Inverse-Simpson* is one over the Shannon entropy. Its Golosov needs shares that add up to 1. A threshold has to be passed there and reached here. A minimum with largest remainders is filled up in another way there. It settles ties by size or by chance. |
+
+poli-sci-kit also draws a chamber as a rectangle of benches, and moves single seats in a
+drawing. wahlwerk draws the half circle only.
+
+Two more are to be replaced, in the stages of [plan.md](plan.md) named here.
 
 | Tool | Missing in wahlwerk | Stage |
 | --- | --- | --- |
-| apportionment | The quota method of Balinski and Young, and the check that a result stays within the quota. | 7 |
-| powerindex | The Banzhaf index and the contested garment rule, and its pie chart. | 7 |
-| electoral | Five quotas besides Hare (Droop, Hagenbach-Bischoff, Imperiali, modified Imperiali, quotas and remainders), volatility, concentration, competitiveness, two scores of nationalization. | 7 |
-| poli-sci-kit | The quotas of Droop and Hagenbach-Bischoff, the indices of diversity and of Rose and Cox-Shugart, measures of a vote's weight, the check of consistency, a bar plot of disproportionality. | 7 |
 | voting | Alternating scaling and the simpler methods for adjustment seats (relative superiority, nearest neighbour, Monge, switching, Kristinn Lund, vote ratios), the laws of Iceland and Norway, entropy and the distance between two results, votes drawn from a beta distribution, the web interface, tables for Excel. | 8, 10 |
-| votelib | Droop, Hagenbach-Bischoff and Imperiali quotas and the Macau divisor. Biproportional seats. Thresholds in votes, for coalitions and by earlier success. Open lists. The transferable vote with Hare and Gregory transfers, instant runoff and its variants (Baldwin, Benham, Tideman), Bucklin. Copeland, Schulze, Kemeny-Young, minimax, ranked pairs, Smith and Schwartz sets. Borda, Dowdall and other positional scores. Proportional approval, score voting, majority judgment, STAR, allocated score. The indices of Rose and Lijphart and the regression index. Generated ballots, Yee diagrams, BLT and STV files, a drawn lot after RFC 3797. | 7, 8, 9 |
+| votelib | Three rounded forms of the Hare and Hagenbach-Bischoff quotas. Biproportional seats. Thresholds in votes, for coalitions and by earlier success. Open lists. The transferable vote with Hare and Gregory transfers, instant runoff and its variants (Baldwin, Benham, Tideman), Bucklin. Copeland, Schulze, Kemeny-Young, minimax, ranked pairs, Smith and Schwartz sets. Borda, Dowdall and other positional scores. Proportional approval, score voting, majority judgment, STAR, allocated score. Generated ballots, Yee diagrams, BLT and STV files, a drawn lot after RFC 3797. | 8, 9 |
 
 ## Seat allocation
 

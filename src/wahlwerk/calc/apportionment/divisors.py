@@ -8,18 +8,29 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from fractions import Fraction
+from itertools import pairwise
 from operator import index
 from typing import overload
 
-from wahlwerk.calc.numbers import Name, Number, Seats, SeatsByPlace, join_names, split_names
+from wahlwerk.calc.numbers import (
+    Name,
+    Number,
+    Seats,
+    SeatsByPlace,
+    get_exact,
+    join_names,
+    split_names,
+)
 
 __all__ = [
     "compute_adams",
+    "compute_by_divisors",
     "compute_d_hondt",
     "compute_danish",
     "compute_dean",
     "compute_huntington_hill",
     "compute_imperiali",
+    "compute_macau",
     "compute_modified_sainte_lague",
     "compute_sainte_lague",
 ]
@@ -192,3 +203,62 @@ def compute_huntington_hill(
     ({'a': 5, 'b': 2, 'c': 2, 'd': 1}, ())
     """
     return _divide_by_claims(votes, seats, lambda k: Fraction(k * (k + 1)), is_squared=True)
+
+
+@overload
+def compute_macau(votes: Mapping[Name, Number], seats: int) -> Seats[Name]: ...
+@overload
+def compute_macau(votes: Iterable[Number], seats: int) -> SeatsByPlace: ...
+def compute_macau(
+    votes: Mapping[Name, Number] | Iterable[Number], seats: int
+) -> Seats[Name] | SeatsByPlace:
+    """The method of Macau: votes over 1, 2, 4, 8 and so on. Holds larger names back.
+
+    >>> compute_macau({"a": 60, "b": 28, "c": 12}, 5)
+    ({'a': 3, 'b': 2, 'c': 0}, ())
+    """
+    return _divide_by_claims(votes, seats, lambda k: Fraction(2**k))
+
+
+@overload
+def compute_by_divisors(
+    votes: Mapping[Name, Number], seats: int, *, get_divisor: Callable[[int], Number]
+) -> Seats[Name]: ...
+@overload
+def compute_by_divisors(
+    votes: Iterable[Number], seats: int, *, get_divisor: Callable[[int], Number]
+) -> SeatsByPlace: ...
+def compute_by_divisors(
+    votes: Mapping[Name, Number] | Iterable[Number],
+    seats: int,
+    *,
+    get_divisor: Callable[[int], Number],
+) -> Seats[Name] | SeatsByPlace:
+    """A divisor method with divisors of your own.
+
+    Parameters
+    ----------
+    votes : mapping or iterable of numbers
+        The votes per name, or in a list or array.
+    seats : int
+        The seats to divide.
+    get_divisor : callable
+        The divisor of a name that has ``k`` seats and claims its next one, counted
+        from 0. With 0 the claim comes before every other. The divisors must not fall.
+
+    Raises
+    ------
+    ValueError
+        If a divisor is negative or smaller than the one before it.
+
+    Examples
+    --------
+    >>> def get_divisor(k):  # Sainte-Laguë with a first divisor of 1.2
+    ...     return 2 * k + 1 if k else 1.2
+    >>> compute_by_divisors({"a": 60, "b": 28, "c": 12}, 5, get_divisor=get_divisor)
+    ({'a': 3, 'b': 1, 'c': 1}, ())
+    """
+    divisors = [get_exact(get_divisor(number)) for number in range(index(seats))]
+    if any(later < earlier for earlier, later in pairwise([Fraction(0), *divisors])):
+        raise ValueError("the divisors must not be negative and must not fall")
+    return _divide_by_claims(votes, seats, divisors.__getitem__)

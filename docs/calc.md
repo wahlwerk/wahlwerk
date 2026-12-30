@@ -40,7 +40,7 @@ of wahlwerk. The laws use the same functions.
 - The result has the form of the votes: names give a `dict`, a list or array gives a list
   in the same order. `np.array(seats)` makes an array of it.
 - Seats are `int`. An index is an exact `Fraction`, and `float(index)` makes a float of it.
-  Only Gallagher is a root and comes as a float.
+  Only Gallagher, which is a root, and the entropies, which are logarithms, come as floats.
 - A function that divides seats returns the seats and whoever is in a tie. Those have only
   the seats that are certain, and nothing is drawn.
 
@@ -52,17 +52,41 @@ of wahlwerk. The laws use the same functions.
 
 ```
 
+## Changing a method
+
+A method is a function of votes and seats. What a rule adds to it is an option or a function
+around it, and `functools.partial` makes one method of both. A law can use the result as
+the `method` of its step.
+
+```python
+>>> from functools import partial
+>>> votes = {"red": 57, "blue": 33, "green": 10}
+>>> droop = partial(calc.compute_largest_remainder, quota=calc.compute_droop_quota)
+>>> droop(votes, 5)
+({'red': 3, 'blue': 2, 'green': 0}, ())
+>>> calc.compute_with_minimum(votes, 5, method=calc.compute_d_hondt)
+({'red': 3, 'blue': 1, 'green': 1}, ())
+
+```
+
 ## What there is
 
 | Module | Functions |
 | --- | --- |
-| `calc.apportionment.divisors` | `compute_d_hondt`, `compute_sainte_lague`, `compute_modified_sainte_lague`, `compute_danish`, `compute_imperiali`, `compute_adams`, `compute_dean`, `compute_huntington_hill` |
-| `calc.apportionment.quotas` | `compute_largest_remainder`, `compute_majority_first`, `compute_whole_seats` |
+| `calc.apportionment.divisors` | `compute_d_hondt`, `compute_sainte_lague`, `compute_modified_sainte_lague`, `compute_danish`, `compute_imperiali`, `compute_adams`, `compute_dean`, `compute_huntington_hill`, `compute_macau`, `compute_by_divisors` for divisors of your own |
+| `calc.apportionment.quotas` | `compute_largest_remainder`, `compute_majority_first`, `compute_whole_seats`; the quotas `compute_hare_quota`, `compute_droop_quota`, `compute_hagenbach_bischoff_quota`, `compute_imperiali_quota`, `compute_modified_imperiali_quota` |
+| `calc.apportionment.quota_method` | `compute_quota_method` |
+| `calc.apportionment.clauses` | `compute_with_minimum`, `compute_with_bonus` |
+| `calc.apportionment.claims` | `compute_contested_garment` |
+| `calc.apportionment.checks` | `compute_outside_quota`, `compute_losers`, `compute_losers_despite_votes` |
 | `calc.majorities` | `compute_leaders`, `compute_majority_needed`, `compute_share_needed`, `compute_votes_from_outside` |
 | `calc.thresholds` | `compute_passing_share` |
-| `calc.indices.disproportionality` | `compute_loosemore_hanby`, `compute_gallagher`, `compute_rae`, `compute_largest_deviation`, `compute_sainte_lague_index`, `compute_d_hondt_index` |
-| `calc.indices.party_systems` | `compute_effective_number`, `compute_golosov` |
-| `calc.indices.power` | `compute_shapley_shubik` |
+| `calc.indices.disproportionality` | `compute_loosemore_hanby`, `compute_gallagher`, `compute_rae`, `compute_largest_deviation`, `compute_sainte_lague_index`, `compute_d_hondt_index`, `compute_rose`, `compute_cox_shugart`, `compute_regression_index` |
+| `calc.indices.party_systems` | `compute_effective_number`, `compute_golosov`, `compute_concentration`, `compute_competitiveness`, `compute_volatility`, `compute_nationalization`, `compute_nationalization_golosov`, `compute_system_nationalization` |
+| `calc.indices.diversity` | `compute_entropy`, `compute_renyi`, `compute_effective_number_of_order`, `compute_fractionalization`, `compute_largest_share` |
+| `calc.indices.weights` | `compute_ideal_seats`, `compute_advantages`, `compute_votes_per_seat` |
+| `calc.indices.power` | `compute_shapley_shubik`, `compute_banzhaf`, `compute_banzhaf_chance` |
+| `calc.numbers` | `compute_shares`, `get_exact` |
 
 All of them are also there as `calc.<function>`. The methods are explained in
 [apportionment](concepts/apportionment.md), [threshold](concepts/threshold.md) and
