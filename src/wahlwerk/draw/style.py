@@ -98,12 +98,12 @@ DIMENSION = Tone("#a7a49b", "#6c6e76", "Reference marks read against the drawing
 STRUCTURE = Tone("#8a8d96", "#7e818a", "The frame: the floor line under a chamber")
 CONTENT = Tone("#5d606a", "#a3a5ad", "Edges of the drawn things: seat and wedge outlines")
 
-LABEL_FAINT = Tone("#a7a49b", "#6c6e76", "A construction note: 'seats', 'majority 315'")
+LABEL_FAINT = Tone("#6e6b64", "#90929a", "A construction note: 'seats', 'majority 315'")
 LABEL_PLAIN = Tone("#5d606a", "#a3a5ad", "The usual annotation: legend labels")
 LABEL_STRONG = Tone("#1d1f24", "#e9e7e1", "A value read off; with LABEL_WEIGHT, the subject")
 
 SURFACE = Tone("#ffffff", "#1d1f24", "Card background")
-LINE = Tone("#dcd9d0", "#34363d", "Card border")
+LINE = Tone("#dcd9d0", "#34363d", "Card border, and the rule between two parts")
 
 INKS: Mapping[str, Tone] = {
     "construction": CONSTRUCTION,
@@ -188,6 +188,8 @@ _RULES: tuple[tuple[str, str], ...] = (
     ),
     (".dimension", f"fill:none;stroke:{{dimension}};stroke-width:{STROKE_FRAME_PX}"),
     (".structure", f"fill:none;stroke:{{structure}};stroke-width:{STROKE_FRAME_PX}"),
+    (".rule", f"stroke:{{line}};stroke-width:{STROKE_FRAME_PX}"),
+    (".node", f"fill:{{surface}};stroke:{{strong}};stroke-width:{STROKE_FRAME_PX}"),
     (".edged", f"stroke:{{content}};stroke-width:{STROKE_HAIRLINE_PX}"),
     (".label", _LABEL),
     (".faint", "fill:{faint};color:{faint}"),

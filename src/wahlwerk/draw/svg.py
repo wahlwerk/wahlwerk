@@ -158,6 +158,12 @@ class Drawing:
             },
         )
 
+    def rule(self, x1: float, y1: float, x2: float, y2: float) -> ET.Element:
+        """A hairline between two parts of a drawing. It carries no meaning."""
+        element = self.line("construction", x1, y1, x2, y2)
+        element.set("class", "rule")
+        return element
+
     def label(
         self,
         x: float,

@@ -13,7 +13,7 @@ from fractions import Fraction
 from functools import partial
 
 from wahlwerk import Trace, calc, run_protocol
-from wahlwerk.draw import draw_chamber, draw_disproportionality, draw_shares
+from wahlwerk.draw import draw_chamber, draw_disproportionality, draw_protocol, draw_shares
 from wahlwerk.model import (
     Chamber,
     Counts,
@@ -29,6 +29,7 @@ from wahlwerk.rules import (
     EVENT,
     RESERVES,
     ApplyThreshold,
+    ApportionSeats,
     CountBallot,
     CountBallotByCaucus,
     DecideByMajority,
@@ -133,3 +134,15 @@ print("drawing:", len(str(drawing)), "characters of SVG")
 pie = draw_shares(VOTES, colors={"red": "#c0392b", "blue": "#2c6fbb", "green": "#3d9a50"})
 bars = draw_disproportionality(VOTES, SEATS | {"grey": 0})
 print("drawings:", len(str(pie)), "and", len(str(bars)), "characters of SVG")
+
+# %% The steps of a rule, before any vote is counted
+plan = draw_protocol(
+    [
+        threshold,
+        ApportionSeats(method=calc.compute_sainte_lague, section="list", level="country"),
+    ]
+)
+print("drawing:", len(str(plan)), "characters of SVG")
+
+# %% A party that divides its seats among its lists: again only numbers
+print("among its lists:", calc.compute_largest_remainder({"north": 600, "south": 300}, 4))
