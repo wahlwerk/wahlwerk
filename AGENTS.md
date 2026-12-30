@@ -16,7 +16,7 @@ law, precise, understandable, flexible. They are spelled out in `docs/plan.md`.
 Imports go downwards only. A layer never imports from one above it.
 
 ```
-systems/   laws of one country, built from rules (de/, later others)
+systems/   laws of one country, built from rules (de/st/, de/mv/, later others)
 draw/      drawings of a chamber; reads the model, imported by no other layer
 law        Law, versions, registry
 timeline   the chamber of a body from day to day, from the traces of runs
@@ -54,8 +54,8 @@ core       errors, facts, trace
 ## Docs are part of the change
 
 - A new concept comes with its page in `docs/concepts/`.
-- A new law version comes with its page in `docs/laws/`, named by its id. Every step
-  cites a provision, and every provision row says whether the text was read.
+- A new law version comes with its page in `docs/laws/<country>/<land>/`, named by its
+  id. Every step cites a provision, and every provision row says whether the text was read.
 - Literature is in `docs/references.bib`, an export from Zotero that is replaced whole
   and never edited by hand. A law is never a BibTeX entry;
   it is cited from its page, as `docs/references.md` says.

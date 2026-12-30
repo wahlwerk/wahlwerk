@@ -7,7 +7,7 @@
 - In force: the first day is not on record.
 
 The provisions below were read on 2026-12-30 in the version named above, from the file
-kept in `wahlwerk-data/laws/de.st.lwg.2021/as_found/2021_Wahlgesetz_LWG.pdf`.
+kept in `wahlwerk-data/laws/de/st/lwg.2021/as_found/2021_Wahlgesetz_LWG.pdf`.
 
 They were also compared with the version last amended on 7 February 2025 (GVBl. LSA
 S. 316), which governed the election of 2026: Sec. 1 (1), 31 to 33 and 35 (1) to (8a)
@@ -41,7 +41,7 @@ Where the text leaves room, this is how the code reads it.
   seats, the clause gives it its seat first, and the lot is drawn for the seats left.
   The text can also be read so that the lot comes first.
 - Sec. 33 (2), Sec. 35 (5) S. 5: a tie is decided by the lot on record. Without one the
-  run stops ([lot](../concepts/lot.md)).
+  run stops ([lot](../../../concepts/lot.md)).
 - Sec. 35 (8) S. 8: a further distribution takes place when the Mehrsitze left to one
   party are more than half the size of a Fraktion. The text speaks of "der Partei", so
   the largest overhang of a single party is compared, not the sum over parties.
@@ -56,7 +56,7 @@ Where the text leaves room, this is how the code reads it.
   are not counted. The tally cannot express this yet.
 - Sec. 35 (7) S. 3, 4 and (9): which persons of a list are elected and who is next.
   This needs the nominations. Who follows a member who leaves is a law of its own,
-  [de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md).
+  [de.st.lwg.2021.sec40](lwg.2021.sec40.md).
 
 ## Elections it is tested against
 

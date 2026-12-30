@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from wahlwerk.io import read_bundle
+from wahlwerk.io import get_folder, read_bundle
 from wahlwerk.model import Chamber
 from wahlwerk.rules import ELECTION, get_election_inputs
 from wahlwerk.systems.de import LAWS
@@ -43,7 +43,7 @@ Seats = dict[str, tuple[int, int]]  # party -> (constituency seats, list seats)
 
 
 def folder(body: str, day: date) -> Path:
-    path = ARCHIVE / body / day.isoformat()
+    path = ARCHIVE / get_folder(body) / day.isoformat()
     assert path.is_dir(), f"the archive is missing: {path} (clone wahlwerk-data beside wahlwerk)"
     return path
 

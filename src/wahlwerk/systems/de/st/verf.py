@@ -1,7 +1,7 @@
 """Verfassung des Landes Sachsen-Anhalt: how the Landtag decides.
 
 The rules of it that are built are each a law object of its own, because each governs
-another matter. Every one has its page in ``docs/laws/``:
+another matter. Every one has its page in ``docs/laws/de/st/``:
 
 - Art. 43, when the term of a Landtag ends.
 - Art. 47, the Fraktionen: who may form one, and who may join.

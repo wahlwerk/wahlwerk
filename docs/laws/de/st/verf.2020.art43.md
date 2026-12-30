@@ -8,7 +8,7 @@
 
 Art. 43 was read on 2026-12-30 in the version named above and in the version last amended
 on 4 May 2026 (GVBl. LSA S. 178), from the files kept in
-`wahlwerk-data/laws/de.st.verf.2020/as_found/`. Sentences 1 to 3 have the same wording. The
+`wahlwerk-data/laws/de/st/verf.2020/as_found/`. Sentences 1 to 3 have the same wording. The
 later version adds who sets the day of the election, which is not built, so one law object
 governs both.
 

@@ -9,8 +9,8 @@
 
 Sec. 57 and 58 were read on 2026-12-30 in the version named above, and Art. 20 (2) of
 the Verfassung in the version in force since 21 February 2025. The files are recorded
-in `wahlwerk-data/laws/de.mv.lkwg.2011/source.toml` and
-`wahlwerk-data/laws/de.mv.verf.2025/source.toml`.
+in `wahlwerk-data/laws/de/mv/lkwg.2011/source.toml` and
+`wahlwerk-data/laws/de/mv/verf.2025/source.toml`.
 
 One law object covers the elections of 2011, 2016, 2021 and 2026, because the rules it
 is built from have not changed since the law came into force:
@@ -50,7 +50,7 @@ themselves; the two lists were read on 2026-12-30.
   seats, the clause gives it its seat first, and the lot is drawn for the seats left.
   The text can also be read so that the lot comes first.
 - Sec. 57 S. 3, Sec. 58 (3) S. 5: a tie is decided by the lot on record. Without one the
-  run stops ([lot](../concepts/lot.md)).
+  run stops ([lot](../../../concepts/lot.md)).
 - Sec. 58 (6): the chamber is raised one seat at a time until no Überhang is left. The
   Ausgleichsmandate are counted as the seats the chamber gains beyond its first size
   plus the first Überhang, and a size that would need more than twice the Überhang is

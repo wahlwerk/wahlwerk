@@ -7,10 +7,10 @@
 - In force: until 20 February 2025. The first day is not on record.
 
 The provisions below were read on 2026-12-30 from the file kept in
-`wahlwerk-data/laws/de.st.lwg.2021/as_found/2021_Wahlgesetz_LWG.pdf`. The version after
-it is [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md); they differ in Sec. 40 (3).
+`wahlwerk-data/laws/de/st/lwg.2021/as_found/2021_Wahlgesetz_LWG.pdf`. The version after
+it is [de.st.lwg.2025.sec40](lwg.2025.sec40.md); they differ in Sec. 40 (3).
 
-The by-election itself is [de.st.lwg.2021.sec43](de.st.lwg.2021.sec43.md).
+The by-election itself is [de.st.lwg.2021.sec43](lwg.2021.sec43.md).
 
 ## Provisions
 

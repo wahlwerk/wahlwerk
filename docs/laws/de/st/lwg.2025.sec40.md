@@ -9,9 +9,9 @@
   day was found; the document is the version available on 26 September 2026.
 
 The provisions below were read on 2026-12-30 from
-`wahlwerk-data/laws/de.st.lwg.2021/as_found/WahlG_ST_2010.pdf`, which is kept on disk
+`wahlwerk-data/laws/de/st/lwg.2021/as_found/WahlG_ST_2010.pdf`, which is kept on disk
 only. Sec. 7, 8, 40 (1), (2), (4), 43 and 47 have the same wording as in
-[de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md). Its readings and gaps hold here too.
+[de.st.lwg.2021.sec40](lwg.2021.sec40.md). Its readings and gaps hold here too.
 
 ## Provisions
 

@@ -8,7 +8,7 @@
 
 Art. 47 was read on 2026-12-30 in the version named above and in the version last amended
 on 4 May 2026 (GVBl. LSA S. 178), from the files kept in
-`wahlwerk-data/laws/de.st.verf.2020/as_found/`. The wording is the same, so one law object
+`wahlwerk-data/laws/de/st/verf.2020/as_found/`. The wording is the same, so one law object
 governs both.
 
 Sec. 2 of the rules of procedure (GO.LT) was read on the same day in three printings, with

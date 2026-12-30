@@ -1,8 +1,8 @@
 """Wahlgesetz des Landes Sachsen-Anhalt (LWG): the Landtag of Sachsen-Anhalt.
 
-The page of this law, provision by provision, is ``docs/laws/de.st.lwg.2021.md``.
+The page of this law, provision by provision, is ``docs/laws/de/st/lwg.2021.md``.
 
-The steps stand in the same order and form as in ``mv_lkwg.py``, so that the two can be
+The steps stand in the same order and form as in ``mv/lkwg.py``, so that the two can be
 read side by side.
 
 Two rules of it are built: the election (Sec. 31 to 35), and who follows a member who

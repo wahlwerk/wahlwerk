@@ -35,4 +35,4 @@ last step is `FillByElection`. The chamber of a day comes from the
 A person who follows is a *Nachrücker*, in the electoral law of Sachsen-Anhalt an
 *Ersatzperson* (Sec. 40 LWG LSA, read 2026-12-30). A member who gives up the seat
 declares a *Mandatsverzicht*. A by-election is an *Ersatzwahl* (Sec. 43 LWG LSA, read
-2026-12-30, [page](../laws/de.st.lwg.2021.sec43.md)).
+2026-12-30, [page](../laws/de/st/lwg.2021.sec43.md)).

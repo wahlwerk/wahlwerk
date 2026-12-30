@@ -50,4 +50,4 @@ step `EndTerm` works out the day, under the law found by the matter `term`.
 
 The time between two elections is the *Wahlperiode*. In Sachsen-Anhalt it ends when the
 new Landtag first meets (Art. 43 Verf. LSA, read 2026-12-30,
-[page](../laws/de.st.verf.2020.art43.md)).
+[page](../laws/de/st/verf.2020.art43.md)).

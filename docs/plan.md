@@ -119,14 +119,19 @@ Bundles have one layout (schema 5, `docs/bundle.md`):
 ```
 wahlwerk-data/
   parties/<country>/
-  elections/<body>/<day>/       election.toml, tally.csv, options.csv,
+  elections/<country>/<land>/<body>/<day>/
+                                election.toml, tally.csv, options.csv,
                                 units/<hierarchy>.csv, official/, as_found/
-  divisions/<body>/<day>-<slug>/    division.toml, ballots.csv or choices.csv
-  terms/<body>/<day>/           term.toml, holders.csv, departures.csv, reserves.csv
+  divisions/<country>/<land>/<body>/<day>-<slug>/
+                                division.toml, ballots.csv or choices.csv
+  terms/<country>/<land>/<body>/<day>/
+                                term.toml, holders.csv, departures.csv, reserves.csv
+  laws/<country>/<land>/<law and version>/
+                                source.toml, as_found/
   makers/                       the code that builds a bundle
 ```
 
-A folder is named by the key of the body and the day of the election, not the year,
+A folder follows the key of the body and the day of the election, not the year,
 because a body can be elected twice in a year.
 
 ### Phases

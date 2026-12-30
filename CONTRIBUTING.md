@@ -52,7 +52,7 @@ a fallback value.
 3. Add the published result as a bundle to
    [wahlwerk-data](https://github.com/wahlwerk/wahlwerk-data), with its source, the
    day it was retrieved and its licence.
-4. Write the law in `src/wahlwerk/systems/<country>/` from the general steps. A step
+4. Write the law in `src/wahlwerk/systems/<country>/<land>/` from the general steps. A step
    that is missing is proposed as a general step with its own concept page.
 5. Add a test that runs the law on the bundle and compares every seat with the
    official result.

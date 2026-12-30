@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from wahlwerk.io import read_bundle, read_division
+from wahlwerk.io import get_folder, read_bundle, read_division
 from wahlwerk.model import Chamber, Decision
 from wahlwerk.rules import (
     CHAMBER,
@@ -33,7 +33,7 @@ BODY = "de.st.landtag"
 
 @pytest.fixture(scope="module")
 def election() -> Trace:
-    folder = ARCHIVE / "elections" / BODY / "2021-06-06"
+    folder = ARCHIVE / "elections" / get_folder(BODY) / "2021-06-06"
     assert folder.is_dir(), f"the archive is missing: {folder}"
     law = LAWS.get_in_force(BODY, date(2021, 6, 6), matter=ELECTION)
     return law.run(get_election_inputs(read_bundle(folder)))
@@ -41,7 +41,9 @@ def election() -> Trace:
 
 @pytest.fixture(scope="module")
 def vote(election: Trace) -> Trace:
-    division = read_division(ARCHIVE / "divisions" / BODY / "2021-09-16-ministerpraesident")
+    division = read_division(
+        ARCHIVE / "divisions" / get_folder(BODY) / "2021-09-16-ministerpraesident"
+    )
     law = LAWS.get_in_force(BODY, division.day, matter=division.matter)
     assert law.id == "de.st.verf.2020.art65"
     return law.run(

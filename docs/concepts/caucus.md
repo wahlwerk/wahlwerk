@@ -34,5 +34,5 @@ caucus needs) comes from the [timeline](timeline.md). The tests are in
 
 A caucus is a *Fraktion*; a smaller group may be a *Gruppe*, a member in none is
 *fraktionslos*. In Sachsen-Anhalt the Verfassung says who may form a Fraktion (Art. 47,
-[page](../laws/de.st.verf.2020.art47.md)); the *Geschäftsordnung* repeats it and adds the
+[page](../laws/de/st/verf.2020.art47.md)); the *Geschäftsordnung* repeats it and adds the
 Gruppe, which is not built.

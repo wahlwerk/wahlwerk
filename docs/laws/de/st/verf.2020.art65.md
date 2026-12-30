@@ -7,7 +7,7 @@
 - In force: the first day is not on record.
 
 Art. 65 was read on 2026-12-30 in the version named above, from the file kept in
-`wahlwerk-data/laws/de.st.verf.2020/as_found/`.
+`wahlwerk-data/laws/de/st/verf.2020/as_found/`.
 
 It was also compared with the version last amended on 4 May 2026 (GVBl. LSA S. 178),
 which governed the vote of 8 December 2026: Art. 65 (1) and (2) have the same wording.
@@ -86,4 +86,4 @@ The election of 16 September 2021: 48 votes for and 49 against in the first ball
 one short of the 49 that 97 members ask for; 53 for, 43 against and one abstention in
 the second (`tests/golden/test_de_st_ministerpraesident.py`). The counts are from the
 Landtag's magazine ZwischenRuf 03/2021, recorded in
-`wahlwerk-data/divisions/de.st.landtag/2021-09-16-ministerpraesident/`.
+`wahlwerk-data/divisions/de/st/landtag/2021-09-16-ministerpraesident/`.

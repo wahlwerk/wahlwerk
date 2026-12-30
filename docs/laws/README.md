@@ -1,7 +1,8 @@
 # Laws
 
-One page per law version, named by its id (`de.st.lwg.2021.md`). The id is the same as
-the id of the `Law` object in the code.
+One page per law version, sorted by country and Land (`bund` for the whole country). The
+page lies where its id says: `de.st.lwg.2021` is `de/st/lwg.2021.md`. The `Law` object in
+the code, in `systems/de/st/lwg.py`, has the same id.
 
 ## Template
 
@@ -28,16 +29,16 @@ the id of the `Law` object in the code.
 
 | Law | Body | State |
 | --- | --- | --- |
-| [de.st.lwg.2021](de.st.lwg.2021.md) | Landtag of Sachsen-Anhalt | Built, two elections reproduced. Text read on 2026-12-30. |
-| [de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md) | Landtag of Sachsen-Anhalt, who follows a member who leaves, until 20 February 2025 | Built, five changes reproduced. Text read on 2026-12-30. |
-| [de.st.lwg.2025.sec40](de.st.lwg.2025.sec40.md) | The same, since 21 February 2025 | Built, three changes reproduced. Text read on 2026-12-30. |
-| [de.st.lwg.2021.sec43](de.st.lwg.2021.sec43.md) | Landtag of Sachsen-Anhalt, by-elections | Built, no by-election on record. Text read on 2026-12-30. |
-| [de.mv.lkwg.2011](de.mv.lkwg.2011.md) | Landtag of Mecklenburg-Vorpommern | Built, four elections reproduced. Text read on 2026-12-30; the versions for 2011 and 2016 not. |
-| [de.st.verf.2020.art65](de.st.verf.2020.art65.md) | Landtag of Sachsen-Anhalt, election of the Ministerpräsident | Built, two votes reproduced; the third ballot has no vote on record. Text read on 2026-12-30. |
-| [de.st.verf.2020.art43](de.st.verf.2020.art43.md) | Landtag of Sachsen-Anhalt, when its term ends | Built, one term reproduced. Text read on 2026-12-30. |
-| [de.st.verf.2020.art47](de.st.verf.2020.art47.md) | Landtag of Sachsen-Anhalt, who forms a Fraktion and who joins | Built, the Fraktionen of the 8th Landtag reproduced. Text read on 2026-12-30. |
-| [de.st.verf.2020.art51](de.st.verf.2020.art51.md) | Landtag of Sachsen-Anhalt, a motion | Built, one vote reproduced. Text read on 2026-12-30. |
-| [de.st.verf.2020.art78](de.st.verf.2020.art78.md) | Landtag of Sachsen-Anhalt, a change of the Verfassung | Built, one vote reproduced. Text read on 2026-12-30. |
+| [de.st.lwg.2021](de/st/lwg.2021.md) | Landtag of Sachsen-Anhalt | Built, two elections reproduced. Text read on 2026-12-30. |
+| [de.st.lwg.2021.sec40](de/st/lwg.2021.sec40.md) | Landtag of Sachsen-Anhalt, who follows a member who leaves, until 20 February 2025 | Built, five changes reproduced. Text read on 2026-12-30. |
+| [de.st.lwg.2025.sec40](de/st/lwg.2025.sec40.md) | The same, since 21 February 2025 | Built, three changes reproduced. Text read on 2026-12-30. |
+| [de.st.lwg.2021.sec43](de/st/lwg.2021.sec43.md) | Landtag of Sachsen-Anhalt, by-elections | Built, no by-election on record. Text read on 2026-12-30. |
+| [de.mv.lkwg.2011](de/mv/lkwg.2011.md) | Landtag of Mecklenburg-Vorpommern | Built, four elections reproduced. Text read on 2026-12-30; the versions for 2011 and 2016 not. |
+| [de.st.verf.2020.art65](de/st/verf.2020.art65.md) | Landtag of Sachsen-Anhalt, election of the Ministerpräsident | Built, two votes reproduced; the third ballot has no vote on record. Text read on 2026-12-30. |
+| [de.st.verf.2020.art43](de/st/verf.2020.art43.md) | Landtag of Sachsen-Anhalt, when its term ends | Built, one term reproduced. Text read on 2026-12-30. |
+| [de.st.verf.2020.art47](de/st/verf.2020.art47.md) | Landtag of Sachsen-Anhalt, who forms a Fraktion and who joins | Built, the Fraktionen of the 8th Landtag reproduced. Text read on 2026-12-30. |
+| [de.st.verf.2020.art51](de/st/verf.2020.art51.md) | Landtag of Sachsen-Anhalt, a motion | Built, one vote reproduced. Text read on 2026-12-30. |
+| [de.st.verf.2020.art78](de/st/verf.2020.art78.md) | Landtag of Sachsen-Anhalt, a change of the Verfassung | Built, one vote reproduced. Text read on 2026-12-30. |
 | de.st.lwg.2016 | Landtag of Sachsen-Anhalt | Note in `.github-private/notes/laws/`, no code. |
 | de.mv.lwg.1994 | Landtag of Mecklenburg-Vorpommern | Note in `.github-private/notes/laws/`, text missing. |
 
@@ -54,7 +55,7 @@ the id of the `Law` object in the code.
 ## The text of a law
 
 - The page links the official text. The file itself (the PDF as published) is kept in
-  wahlwerk-data as `laws/<law id>/as_found/`, with its URL, the day it was retrieved
+  wahlwerk-data as `laws/<country>/<land>/<law and version>/as_found/`, with its URL, the day it was retrieved
   and its checksum in `source.toml`. The layout is in `wahlwerk-data/laws/README.md`.
 - A text that exists only as a scan is read by a person against the scan. Text
   recognition may help to search it, but a provision row is marked as read only after

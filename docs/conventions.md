@@ -8,12 +8,16 @@ a tool can check.
 | What | Form | Example |
 | --- | --- | --- |
 | Module | snake_case, one concept or one layer | `trace.py`, `rules/ballot.py` |
-| A law | one module per law, `<land>_<law>.py`, in the folder of its country | `systems/de/st_lwg.py` |
+| A law | one module per law, in the folder of its country and Land | `systems/de/st/lwg.py` |
 | Test | `test_<what is tested>.py` | `tests/test_bundle.py` |
 | Concept page | the name of the concept | `docs/concepts/tally.md` |
-| Law page | the id of the law | `docs/laws/de.st.lwg.2021.md` |
+| Law page | the id of the law, as a path | `docs/laws/de/st/lwg.2021.md` |
 | Decision | number and a few words | `docs/decisions/0011-phases.md` |
-| Bundle | body and day | `elections/de.st.landtag/2021-06-06/` |
+| Bundle | the key of the body, as a path, and the day | `elections/de/st/landtag/2021-06-06/` |
+
+A key becomes a path in one way everywhere. Its first two parts are folders: the country,
+then the Land (`bund` for the whole country). The rest is one name, so `de.st.lwg.2021` is
+`de/st/lwg.2021`. `wahlwerk.io.get_folder` does it, for law pages and for the archive.
 
 ## Names
 

@@ -8,11 +8,11 @@
 
 Sec. 43 was read on 2026-12-30 in the version named above and in the one last amended on
 7 February 2025 (GVBl. LSA S. 316), from the files kept in
-`wahlwerk-data/laws/de.st.lwg.2021/as_found/`. The wording is the same, so one law object
+`wahlwerk-data/laws/de/st/lwg.2021/as_found/`. The wording is the same, so one law object
 governs both. Sec. 45 was read on the same day in the later version only.
 
 When a by-election is due is decided when the member leaves, by Sec. 43 (1) in
-[de.st.lwg.2021.sec40](de.st.lwg.2021.sec40.md). This law is the vote itself.
+[de.st.lwg.2021.sec40](lwg.2021.sec40.md). This law is the vote itself.
 
 ## Provisions
 

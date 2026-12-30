@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from wahlwerk.errors import InputError
-from wahlwerk.io import Term, read_bundle, read_division, read_term
+from wahlwerk.io import Term, get_folder, read_bundle, read_division, read_term
 from wahlwerk.model import Chamber, Decision, Departure, Succession
 from wahlwerk.rules import CHAMBER, DIVISION, ELECTION, get_election_inputs
 from wahlwerk.systems.de import LAWS
@@ -31,18 +31,18 @@ BODY, DAY = "de.st.landtag", date(2021, 6, 6)
 
 @pytest.fixture(scope="module")
 def term() -> Term:
-    return read_term(ARCHIVE / "terms" / BODY / f"{DAY}")
+    return read_term(ARCHIVE / "terms" / get_folder(BODY) / f"{DAY}")
 
 
 @pytest.fixture(scope="module")
 def timeline(term: Term) -> Timeline:
     law = LAWS.get_in_force(BODY, DAY, matter=ELECTION)
-    bundle = read_bundle(ARCHIVE / "elections" / BODY / f"{DAY}")
+    bundle = read_bundle(ARCHIVE / "elections" / get_folder(BODY) / f"{DAY}")
     return LAWS.run_term(term, law.run(get_election_inputs(bundle)))
 
 
 def run_vote(timeline: Timeline, folder: str) -> Trace:
-    division = read_division(ARCHIVE / "divisions" / BODY / folder)
+    division = read_division(ARCHIVE / "divisions" / get_folder(BODY) / folder)
     law = LAWS.get_in_force(BODY, division.day, matter=division.matter)
     state = timeline.get_state(division.day)
     return law.run({CHAMBER: state.chamber, DIVISION: division}, origins={"chamber": state.trace})
@@ -54,7 +54,7 @@ def get_departures(timeline: Timeline) -> list[State]:
 
 
 def test_the_law_names_the_person_who_followed_each_time(timeline: Timeline) -> None:
-    path = ARCHIVE / "terms" / BODY / f"{DAY}" / "official" / "successions.csv"
+    path = ARCHIVE / "terms" / get_folder(BODY) / f"{DAY}" / "official" / "successions.csv"
     with path.open(encoding="utf-8", newline="") as file:
         official = {row["mandate"]: row for row in csv.DictReader(file)}
     assert len(official) == len(get_departures(timeline)) == 8
@@ -157,7 +157,9 @@ def test_the_motion_fails_by_name(timeline: Timeline) -> None:
 
 
 def test_the_successor_of_february_votes_in_may(timeline: Timeline) -> None:
-    division = read_division(ARCHIVE / "divisions" / BODY / "2026-05-20-aenderungsantrag-gruene")
+    division = read_division(
+        ARCHIVE / "divisions" / get_folder(BODY) / "2026-05-20-aenderungsantrag-gruene"
+    )
     chamber = timeline.get_state(division.day).chamber
     assert isinstance(chamber, Chamber)
     votes = {chamber.get_mandate(m).holder: vote for m, vote in division.choices[0].items()}

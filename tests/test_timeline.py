@@ -13,7 +13,7 @@ import pytest
 
 from wahlwerk import Law, StepError, Trace
 from wahlwerk.errors import InputError
-from wahlwerk.io import read_bundle, read_division
+from wahlwerk.io import get_folder, read_bundle, read_division
 from wahlwerk.model import Chamber, Decision, Departure, Mandate, Reserve, ReserveList, Succession
 from wahlwerk.rules import (
     BY_ELECTIONS_DUE,
@@ -147,7 +147,7 @@ def test_a_mandate_nobody_has_cannot_be_left() -> None:
 # ----------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def election() -> Trace:
-    folder = ARCHIVE / "elections" / BODY / "2026-09-06"
+    folder = ARCHIVE / "elections" / get_folder(BODY) / "2026-09-06"
     assert folder.is_dir(), f"the archive is missing: {folder}"
     law = LAWS.get_in_force(BODY, ELECTION_DAY, matter=ELECTION)
     return law.run(get_election_inputs(read_bundle(folder)))
@@ -170,7 +170,9 @@ def run_departure(
 
 
 def run_vote(timeline: Timeline) -> Trace:
-    division = read_division(ARCHIVE / "divisions" / BODY / "2026-12-08-ministerpraesident")
+    division = read_division(
+        ARCHIVE / "divisions" / get_folder(BODY) / "2026-12-08-ministerpraesident"
+    )
     law = LAWS.get_in_force(BODY, division.day, matter=division.matter)
     state = timeline.get_state(division.day)
     return law.run(

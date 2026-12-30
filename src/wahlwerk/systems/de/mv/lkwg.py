@@ -1,8 +1,8 @@
 """Landes- und Kommunalwahlgesetz (LKWG M-V): the Landtag of Mecklenburg-Vorpommern.
 
-The page of this law, provision by provision, is ``docs/laws/de.mv.lkwg.2011.md``.
+The page of this law, provision by provision, is ``docs/laws/de/mv/lkwg.2011.md``.
 
-The steps stand in the same order and form as in ``st_lwg.py``, so that the two can be
+The steps stand in the same order and form as in ``st/lwg.py``, so that the two can be
 read side by side. Sec. 58 needs no size of a Fraktion: it limits the Ausgleich by the
 number of Überhang seats, where Sec. 35 (8a) LWG LSA measures a Fraktion.
 

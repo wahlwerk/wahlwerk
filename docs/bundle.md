@@ -5,7 +5,7 @@ lowest units, what could be voted for, how the units group upwards, and where th
 comes from. `wahlwerk.io.read_bundle` reads and checks it, `write_bundle` writes it.
 
 ```
-elections/<body>/<day>/
+elections/<country>/<land>/<body>/<day>/
   election.toml
   tally.csv
   options.csv
@@ -14,8 +14,8 @@ elections/<body>/<day>/
   as_found/          optional
 ```
 
-The folder is named by the key of the body and the day of the vote
-(`elections/de.st.landtag/2021-06-06/`).
+The folder follows the key of the body, `de.st.landtag`, and the day of the vote
+(`elections/de/st/landtag/2021-06-06/`).
 
 ## election.toml
 
@@ -96,7 +96,7 @@ names the file and, where there is one, the row.
 ## Divisions: the votes of a chamber
 
 ```
-divisions/<body>/<day>-<what>/
+divisions/<country>/<land>/<body>/<day>-<what>/
   division.toml
   ballots.csv
 ```
@@ -114,7 +114,7 @@ from it. `wahlwerk.io.read_division` reads and checks the folder.
 ## Terms: the members between two elections
 
 ```
-terms/<body>/<day of the election>/
+terms/<country>/<land>/<body>/<day of the election>/
   term.toml
   holders.csv        mandate,holder
   departures.csv     day,mandate,reason,day_followed
