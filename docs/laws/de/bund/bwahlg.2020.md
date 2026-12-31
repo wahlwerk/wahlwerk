@@ -49,9 +49,16 @@ seats, taken from the text recognition of a scan. The files are recorded in
 - The three seats are counted over all parties together: the raising stops as soon as not more
   than three Wahlkreis seats in all lie beyond the seats by votes. In 2021 all three were of
   the CSU.
-- A party with one list whose Wahlkreis seats are more than its seats keeps them (`allows_short`).
-  How the seats of a party with several lists are divided when it is short is in the seat
-  calculation of 2021 (6.1.7) but did not happen; the run stops there.
+- A party whose lists are sure of more seats than it has keeps them (`allows_short`): Sec. 6 (6)
+  S. 2 gives every Landesliste what Sec. 6 (5) S. 2 found for it, and S. 4 and 5 let the
+  Wahlkreis seats stay and the Bundestag grow by the difference. So every list has what it is
+  sure of. Which list then holds a seat without a balance is not in the law. The seat calculation
+  of 2021 (Der Bundeswahlleiter, Bundestagswahl 2021, Heft 3, 6.1.7, kept in the bundle of
+  2021-09-26 under `official/`) names it: of the lists with more Wahlkreis seats than seats of
+  the first division, the one with the smallest quotient of its Zweitstimmen and its least seats
+  less 0,5 (then 1,5 and 2,5). The step follows that. In 2021 only the CSU was short, with one
+  list, so this was not needed; on the votes of 2017 the CDU is short by one seat, which lies
+  in Sachsen-Anhalt.
 
 ## Not modelled
 

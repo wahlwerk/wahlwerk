@@ -165,8 +165,16 @@ def test_a_claim_without_votes_stops_the_run() -> None:
         raise_seats({"blue": 4, "red": 7, "green": 1})
 
 
-def divide_among_lists(held: dict[str, dict[str | None, int]], *, allows_short: bool) -> Trace:
-    """Divide three seats of green, which has votes in the north only, and eight of red."""
+def divide_among_lists(
+    held: dict[str, dict[str | None, int]],
+    *,
+    allows_short: bool,
+    before: dict[str, dict[str | None, int]] | None = None,
+) -> Trace:
+    """Divide three seats of green, which has votes in the north only, and eight of red.
+
+    ``before`` is what an earlier division gave the lists; without it, it gave them nothing.
+    """
     step = ApportionToLists(
         method=calc.compute_sainte_lague,
         section="list",
@@ -182,6 +190,7 @@ def divide_among_lists(held: dict[str, dict[str | None, int]], *, allows_short: 
             ENTITLEMENT: {"green": 3, "red": 8},
             LISTS: (ListsPerUnit(level="district", parties=frozenset({"green", "red"})),),
             HELD_PER_LIST: held,
+            ENTITLEMENT_PER_LIST: before or {},
         },
     )
 
@@ -197,10 +206,30 @@ def test_a_single_list_may_hold_more_than_its_party_has() -> None:
         divide_among_lists(held, allows_short=False)
 
 
-def test_several_lists_that_hold_more_than_their_party_has_stop_the_run() -> None:
+def test_of_several_lists_the_one_with_the_fewest_votes_per_seat_falls_short() -> None:
+    held: dict[str, dict[str | None, int]] = {
+        "green": {"north": 1},
+        "red": {"north": 4, "south": 3, "west": 2},
+    }
+    # red has eight seats and its lists hold nine; north and west hold more than they were given
+    before: dict[str, dict[str | None, int]] = {"red": {"north": 3, "south": 3, "west": 1}}
+    trace = divide_among_lists(held, allows_short=True, before=before)
+    owed = trace.get_fact("entitlement_per_list")
+    assert isinstance(owed, dict)
+    votes = ROWS
+    claims = {
+        unit: Fraction(votes[unit]["red"] * 2, 2 * held["red"][unit] - 1)
+        for unit in ("north", "west")
+    }
+    last = min(claims, key=lambda unit: claims[unit])
+    assert owed["red"] == {unit: seats - (unit == last) for unit, seats in held["red"].items()}
+
+
+def test_lists_that_hold_no_more_than_they_were_given_cannot_fall_short() -> None:
     held: dict[str, dict[str | None, int]] = {"green": {"north": 1}, "red": {"north": 9}}
+    before: dict[str, dict[str | None, int]] = {"red": {"north": 9}}
     with pytest.raises(StepError, match="'red' has 8 seats, and its lists hold 9"):
-        divide_among_lists(held, allows_short=True)
+        divide_among_lists(held, allows_short=True, before=before)
 
 
 def apply_threshold(winners: tuple[UnitResult, ...], number_unit_seats: int | None) -> Counts:

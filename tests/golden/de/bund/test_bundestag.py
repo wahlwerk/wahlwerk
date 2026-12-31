@@ -156,5 +156,21 @@ def test_a_winner_without_cover_has_no_seat_in_2025() -> None:
     assert len(without) == 299 - seated == 23
 
 
+def test_the_law_of_2020_leaves_a_list_of_several_short_on_the_votes_of_2017() -> None:
+    # no published result: the law was not in force. It shows the rule for a party with
+    # several lists, which 2021 did not need.
+    path = ARCHIVE / get_folder(BODY) / "2017-09-24"
+    law = LAWS["de.bund.bwahlg.2020"]
+    trace = law.run(get_election_inputs(read_bundle(path), law.inputs))
+    assert trace.get_fact("overhang") == {"cdu": 1, "csu": 2}
+    owed = cast("dict[str, dict[str, int]]", trace.get_fact("entitlement_per_list"))
+    held = cast("dict[str, dict[str, int]]", trace.get_fact("held_per_list"))
+    short = {unit: held["cdu"][unit] - seats for unit, seats in owed["cdu"].items()}
+    assert {unit for unit, number in short.items() if number} == {"de.st"}
+    chamber = trace.get_fact("chamber")
+    assert isinstance(chamber, Chamber)
+    assert chamber.size == 686
+
+
 def test_every_entry_names_its_phase_and_provision(trace: Trace) -> None:
     assert all(entry.provision and entry.phase for entry in trace.entries)

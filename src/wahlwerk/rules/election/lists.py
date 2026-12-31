@@ -68,9 +68,12 @@ class ApportionToLists(Step):
     keeps_held : bool
         Whether the lists hold seats from an earlier division that they cannot lose.
     allows_short : bool
-        Whether a party with one list may have fewer seats than that list holds. The list is
-        then owed what the party has, and keeps the rest as overhang when the unit seats
-        are deducted.
+        Whether a party may have fewer seats than its lists hold. Every list then keeps what
+        it holds, and the seats the party is short of are taken off what the lists are owed,
+        so that they stay as overhang when the unit seats are deducted. They are taken from
+        the lists that hold more than the earlier division gave them: one seat at a time
+        from the list with the fewest votes for each seat it holds, counted as the votes
+        over the seats less a half.
     provision : str or None
         The provision of the law this step follows.
 
@@ -79,10 +82,11 @@ class ApportionToLists(Step):
     StepError
         If the record does not say which parties have a list per unit of this level, or a
         party has fewer seats than its lists hold. With ``allows_short`` that is refused
-        only for a party with several lists, where no rule says which of them falls short.
+        only where the lists that hold more than the earlier division gave them do not hold
+        as many seats as the party is short of.
     UnresolvedTieError
-        If two lists of a party have the same claim to its last seat. A lot between lists
-        cannot be recorded yet.
+        If two lists of a party have the same claim to its last seat, or to be the one that
+        falls short. A lot between lists cannot be recorded yet.
     """
 
     method: Method
@@ -93,8 +97,15 @@ class ApportionToLists(Step):
     phases: ClassVar[frozenset[str] | None] = frozenset({"allocate"})
 
     def get_reads(self) -> tuple[Fact, ...]:
-        reads = (get_counts_fact(self.section, self.level, "eligible party"), ENTITLEMENT, LISTS)
-        return (*reads, HELD_PER_LIST) if self.keeps_held else reads
+        reads: tuple[Fact, ...] = (
+            get_counts_fact(self.section, self.level, "eligible party"),
+            ENTITLEMENT,
+            LISTS,
+        )
+        if self.keeps_held:
+            reads = (*reads, HELD_PER_LIST)
+        # the division before this one says which lists hold more than they were given
+        return (*reads, ENTITLEMENT_PER_LIST) if self.allows_short else reads
 
     def get_writes(self) -> tuple[Fact, ...]:
         return (ENTITLEMENT_PER_LIST,)
@@ -104,6 +115,7 @@ class ApportionToLists(Step):
         entitled = cast(dict[str, int], facts["entitlement"])
         records = cast(tuple[ListsPerUnit, ...], facts["lists"])
         held = cast(SeatsPerList, facts["held_per_list"]) if self.keeps_held else {}
+        before = cast(SeatsPerList, facts["entitlement_per_list"]) if self.allows_short else {}
         found = [record for record in records if record.level == self.level]
         if len(found) != 1:
             raise StepError(
@@ -120,7 +132,11 @@ class ApportionToLists(Step):
             else:
                 votes = {None: totals[party]}
             holds = held[party] if self.keeps_held else {}
-            seats[party] = self._divide(party, votes, number, holds)
+            if self.allows_short and number < sum(holds.values()) and set(holds) <= set(votes):
+                given = before[party] if party in before else {}
+                seats[party] = self._leave_short(party, votes, number, holds, given)
+            else:
+                seats[party] = self._divide(party, votes, number, holds)
         return {"entitlement_per_list": seats}
 
     def _divide(
@@ -132,8 +148,6 @@ class ApportionToLists(Step):
     ) -> dict[str | None, int]:
         """The seats of one party per list, none below what the list holds."""
         fixed = {unit: seats for unit, seats in held.items() if unit not in votes}
-        if self.allows_short and len(votes) == 1 and not fixed and number < sum(held.values()):
-            return dict.fromkeys(votes, number)
         while True:
             left = number - sum(fixed.values())
             open_lists = {str(unit): unit for unit in votes if unit not in fixed}
@@ -155,6 +169,40 @@ class ApportionToLists(Step):
                 given = {unit: shared[name] for name, unit in open_lists.items()}
                 return {unit: {**fixed, **given}[unit] for unit in (*votes, *fixed)}
             fixed |= {unit: held[unit] for unit in short}
+
+    def _leave_short(
+        self,
+        party: str,
+        votes: Mapping[str | None, int],
+        number: int,
+        held: Mapping[str | None, int],
+        before: Mapping[str | None, int],
+    ) -> dict[str | None, int]:
+        """The seats of a party that has fewer than its lists hold: what each list is owed."""
+        seats = {unit: held[unit] if unit in held else 0 for unit in votes}
+        short = sum(held.values()) - number
+        # the votes for each seat a list would give up, for the lists that hold more than
+        # the division before gave them
+        claims = sorted(
+            (Fraction(2 * votes[unit], 2 * (held[unit] - place) - 1), str(unit), unit)
+            for unit in held
+            if held[unit] > (before[unit] if unit in before else 0)
+            for place in range(min(short, held[unit]))
+        )
+        if len(claims) < short:
+            raise StepError(
+                f"{self.name}: {party!r} has {number} seats, and its lists hold "
+                f"{sum(held.values())}"
+            )
+        if len(claims) > short and claims[short - 1][0] == claims[short][0]:
+            raise UnresolvedTieError(
+                f"{self.name}: the lists of {party!r} in {claims[short - 1][1]!r} and "
+                f"{claims[short][1]!r} have the same claim to fall short; a lot between lists "
+                f"cannot be recorded yet"
+            )
+        for _, _, unit in claims[:short]:
+            seats[unit] -= 1
+        return seats
 
 
 @dataclass(frozen=True, kw_only=True)
