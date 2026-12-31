@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 
-from wahlwerk import run_protocol
+from wahlwerk import calc, run_protocol
 from wahlwerk.engine import Phase
 from wahlwerk.errors import InputError, SeatsOutsideError
 from wahlwerk.facts import Fact
@@ -20,6 +20,7 @@ from wahlwerk.rules import (
     AdmitEveryParty,
     ApplyThreshold,
     ApplyThresholdPerPart,
+    ApportionToLists,
     Assumption,
     Ballot,
     ElectNobodyPerUnit,
@@ -118,6 +119,25 @@ def test_the_only_vote_does_for_both() -> None:
     assert [(its.level, its.parties) for its in lists] == [("district", frozenset())]
     # the election itself is not touched
     assert {row.section for row in cast(Tally, inputs[TALLY]).rows} == {"paper"}
+
+
+def test_a_level_with_one_unit_has_one_list_per_party() -> None:
+    def divide(level: str) -> ApportionToLists:
+        return ApportionToLists(
+            method=calc.compute_sainte_lague, section="party", level=level, keeps_held=False
+        )
+
+    inputs = get_inputs("ward", PERSONS, invalid=5)
+    # the whole is one unit: a list there is the one list of a party
+    protocol = (*TWO_VOTES, divide("whole"))
+    fitted, assumed = fit_inputs(inputs, get_ballot(TWO_VOTES), protocol)
+    assert assumed[-1] == Assumption("lists", "whole")
+    lists = cast(Any, fitted[LISTS])
+    assert [(its.level, its.parties) for its in lists][-1] == ("whole", frozenset())
+    # there are two wards: which party had a list in each of them is not to be guessed
+    protocol = (*TWO_VOTES, divide("ward"))
+    _, assumed = fit_inputs(inputs, get_ballot(TWO_VOTES), protocol)
+    assert "lists" not in {its.kind for its in assumed}
 
 
 def test_invalid_votes_on_record_are_counted() -> None:

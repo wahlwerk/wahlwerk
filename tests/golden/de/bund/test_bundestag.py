@@ -66,8 +66,8 @@ LAND_PUBLISHED = {"de.wb": "de.bw", "de.bd": "de.bw", "de.wh": "de.bw"}
 # The option the publisher books the winners of no party under.
 OTHERS = "andere-kreiswahlvorschlaege"
 
-# Seats the publisher books under another party than the list that won them.
-BOOKED_UNDER = {date(1957, 9, 15): {("de.sl", "csu"): "cdu"}}
+# Seats the publisher books under another party than the list that won them, and how many.
+BOOKED_UNDER = {date(1957, 9, 15): {("de.sl", "csu"): ("cdu", 2)}}
 
 # (Land, party) -> (seats, of them won in a Wahlkreis)
 Seats = dict[tuple[str, str | None], tuple[int, int]]
@@ -132,8 +132,9 @@ def test_the_seats_per_land_and_party_equal_the_published_result(
 ) -> None:
     seats = get_seats(trace, read_bundle(path).hierarchies["electoral"])
     if day in BOOKED_UNDER:
-        for (land, party), other in BOOKED_UNDER[day].items():
+        for (land, party), (other, number) in BOOKED_UNDER[day].items():
             moved, kept = seats.pop((land, party)), seats[(land, other)]
+            assert moved[0] == number
             seats[(land, other)] = (kept[0] + moved[0], kept[1] + moved[1])
     assert seats == read_published(path)
 

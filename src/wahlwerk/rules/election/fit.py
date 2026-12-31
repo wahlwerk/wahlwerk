@@ -18,6 +18,7 @@ from wahlwerk.model import INVALID, Hierarchy, ListsPerUnit, Tally, TallyRow
 from wahlwerk.rules.election.allocate import RaiseToSeatsOutside, SetSeatsToApportion
 from wahlwerk.rules.election.count import SumCastVotes, SumCastVotesPerUnit, SumVotes
 from wahlwerk.rules.election.facts import HIERARCHIES, LISTS, TALLY
+from wahlwerk.rules.election.lists import ApportionToLists
 from wahlwerk.rules.election.qualify import ElectOnePerUnit
 
 __all__ = ["Assumption", "Ballot", "fit_inputs", "fit_protocol", "get_ballot"]
@@ -51,7 +52,9 @@ class Assumption:
     ----------
     kind : str
         ``vote`` for a section of the paper, ``unit`` for the units that elect one person each,
-        ``whole`` for a level that is missing, so that the whole counts as one unit of it, and
+        ``whole`` for a level that is missing, so that the whole counts as one unit of it,
+        ``lists`` for a level with one unit for which the record names no lists, so that every
+        party has one list there,
         ``invalid`` for invalid votes that are not on record, so that none are counted, and
         ``size`` for a chamber too small for the seats won outside the division.
     asked : str
@@ -127,18 +130,21 @@ def fit_inputs(
     ways, levels = _add_levels(
         cast("dict[str, Hierarchy]", inputs[HIERARCHIES]), ballot, steps, tally
     )
-    assumed = (*added, *levels)
-    if not assumed:
-        return dict(inputs), assumed
     fitted = {**inputs, TALLY: tally, HIERARCHIES: ways}
+    single: list[Assumption] = []
     if LISTS in inputs:
         # where the whole is the one unit of a level, no party had a list for a part of it
         lists = cast("tuple[ListsPerUnit, ...]", inputs[LISTS])
-        whole = [its.asked for its in assumed if its.kind == "whole"]
+        whole = [its.asked for its in levels if its.kind == "whole"]
+        single = _find_single_lists(lists, whole, steps, ways)
         fitted[LISTS] = (
             *lists,
             *(ListsPerUnit(level=level, parties=frozenset()) for level in whole),
+            *(ListsPerUnit(level=its.asked, parties=frozenset()) for its in single),
         )
+    assumed = (*added, *levels, *single)
+    if not assumed:
+        return dict(inputs), assumed
     return fitted, assumed
 
 
@@ -218,6 +224,28 @@ def _add_sections(
     return (Tally(rows) if assumed else tally), assumed
 
 
+def _find_single_lists(
+    lists: Sequence[ListsPerUnit],
+    whole: Sequence[str],
+    steps: Sequence[Step],
+    ways: Mapping[str, Hierarchy],
+) -> list[Assumption]:
+    """The levels with one unit whose lists a step asks for and the record does not name."""
+    named = {its.level for its in lists} | set(whole)
+    asked = dict.fromkeys(step.level for step in steps if isinstance(step, ApportionToLists))
+    assumed = []
+    for level in asked:
+        if level in named:
+            continue
+        numbers = [
+            len(way.get_units_at(level)) for way in ways.values() if level in way.get_levels()
+        ]
+        # with one unit, a list for the unit and a list for the whole are the same list
+        if numbers and all(number == 1 for number in numbers):
+            assumed.append(Assumption("lists", level))
+    return assumed
+
+
 def _add_levels(
     ways: Mapping[str, Hierarchy], ballot: Ballot, steps: Sequence[Step], tally: Tally
 ) -> tuple[dict[str, Hierarchy], list[Assumption]]:
@@ -235,7 +263,9 @@ def _add_levels(
             continue
         if name not in filled:
             whole = f"whole.{level}"
-            below = {row.unit: ("counted", whole) for row in tally.rows}
+            # every unit that is known lies in the whole: those with a winner are asked for too
+            known = [unit for way in ways.values() for unit, _, _ in way.get_items()]
+            below = dict.fromkeys((*known, *(row.unit for row in tally.rows)), ("counted", whole))
             filled[name] = Hierarchy(name, {whole: (level, None), **below})
             assumed.append(Assumption("whole", level))
             continue
